@@ -1,0 +1,2698 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pokédex TCG" />
+  <title>Pokédex TCG — Colección Master Set</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: {
+              950: '#090d16',
+              900: '#0f1623',
+              850: '#141c2c',
+              800: '#1a2438',
+              700: '#25324a',
+            },
+            accent: {
+              gold: '#f5c542',
+              cyan: '#38bdf8',
+              emerald: '#10b981',
+              purple: '#a855f7',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Card aspect ratio 63:88 */
+    .card-aspect { aspect-ratio: 63 / 88; }
+
+    /* Missing card grayscale contrast */
+    .card-missing-art {
+      filter: grayscale(100%) brightness(0.72);
+      opacity: 0.42;
+      transition: filter 0.25s ease, opacity 0.25s ease;
+    }
+    .card-tile:hover .card-missing-art {
+      filter: grayscale(10%) brightness(0.95);
+      opacity: 0.92;
+    }
+
+    /* Owned card subtle glow */
+    .card-owned-wrap {
+      transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .card-tile:hover .card-owned-wrap {
+      transform: translateY(-2px);
+    }
+    .glow-hit {
+      box-shadow: 0 0 0 1px rgba(245, 197, 66, 0.55), 0 8px 24px -6px rgba(245, 197, 66, 0.22);
+    }
+    .glow-promo {
+      box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.55), 0 8px 24px -6px rgba(168, 85, 247, 0.22);
+    }
+    .glow-reverse {
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 8px 20px -6px rgba(56, 189, 248, 0.16);
+    }
+
+    /* 3D Holographic Inspector Card */
+    .holo-stage { perspective: 1000px; }
+    .holo-3d {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.14s ease-out;
+      will-change: transform;
+      touch-action: none;
+    }
+    .holo-3d::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(
+        circle at var(--mx, 50%) var(--my, 50%),
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(245, 197, 66, 0.22) 25%,
+        rgba(56, 189, 248, 0.18) 50%,
+        rgba(168, 85, 247, 0.14) 72%,
+        transparent 90%
+      );
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+    .holo-3d:hover::after, .holo-3d.touching::after { opacity: 1; }
+
+    /* Binder 3x3 sheet */
+    .binder-page {
+      background:
+        radial-gradient(circle at 15% 15%, rgba(245, 197, 66, 0.04), transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(56, 189, 248, 0.04), transparent 45%),
+        linear-gradient(160deg, #0b101b 0%, #111827 100%);
+      box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.8), 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Scanner pulse */
+    @keyframes scanline {
+      0% { transform: translateY(0%); opacity: 0.2; }
+      50% { opacity: 0.9; }
+      100% { transform: translateY(100%); opacity: 0.2; }
+    }
+    .scan-laser {
+      animation: scanline 2.2s ease-in-out infinite;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 md:pb-0 selection:bg-accent-gold/25 selection:text-accent-gold">
+
+  <!-- ==================== BANNER MODO VITRINA (SOLO LECTURA) ==================== -->
+  <div id="showcase-banner" class="hidden bg-gradient-to-r from-purple-900/90 via-indigo-900/90 to-sky-900/90 border-b border-purple-500/40 px-4 py-2 text-xs sm:text-sm">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-purple-100 font-medium">
+        <span>👁️</span>
+        <span><strong>Modo Vitrina (Solo Lectura)</strong> — Estás viendo la colección de forma segura sin riesgo de editarla.</span>
+      </div>
+      <button onclick="exitShowcaseMode()" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
+        Salir de Vitrina
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 1. BARRA SUPERIOR DESKTOP & MOBILE ==================== -->
+  <header class="sticky top-0 z-40 h-[60px] bg-surface-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-2">
+
+      <!-- Logo -->
+      <button onclick="navigate('sets')" class="flex items-center gap-2.5 shrink-0 group focus:outline-none">
+        <svg class="w-7 h-7 shrink-0 transition-transform duration-300 group-hover:rotate-12" viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="14" stroke="#f5c542" stroke-width="2.2" fill="#0f1623"/>
+          <path d="M2 16h28" stroke="#f5c542" stroke-width="2.2"/>
+          <path d="M3.2 14.9A13 13 0 0 1 28.8 14.9H3.2Z" fill="#ef4444" fill-opacity="0.88"/>
+          <circle cx="16" cy="16" r="4.2" fill="#0f1623" stroke="#f5c542" stroke-width="2.2"/>
+          <circle cx="16" cy="16" r="1.6" fill="#f5c542"/>
+        </svg>
+        <div class="text-left leading-tight">
+          <div class="text-sm sm:text-base font-extrabold tracking-tight text-white">
+            Pokédex <span class="text-accent-gold">TCG</span>
+          </div>
+          <div class="text-[10px] font-mono text-slate-500 hidden sm:block">v80 · PWA &amp; Escáner IA</div>
+        </div>
+      </button>
+
+      <!-- Centro (Desktop): 3 vistas principales -->
+      <nav class="hidden md:flex items-center bg-surface-900 border border-slate-800 rounded-full p-1 gap-1">
+        <button onclick="navigate('sets')" id="nav-sets" class="px-4 py-1.5 rounded-full text-sm font-semibold transition">Sets</button>
+        <button onclick="navigate('collection')" id="nav-collection" class="px-4 py-1.5 rounded-full text-sm font-semibold transition">Mis Cartas</button>
+        <button onclick="navigate('boxes')" id="nav-boxes" class="px-4 py-1.5 rounded-full text-sm font-semibold transition">Cajas</button>
+      </nav>
+
+      <!-- Derecha: Escanear, Mostrar (Vitrina) y Opciones -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-top-scan" onclick="openScannerModal('camera')" class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs sm:text-sm font-bold shadow-sm transition">
+          <span>📷</span>
+          <span>Escanear</span>
+        </button>
+
+        <button onclick="openShowcaseModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-surface-900 hover:bg-surface-800 border border-slate-800 text-xs sm:text-sm font-semibold text-purple-300 hover:text-purple-200 transition" title="Mostrar colección (Modo Vitrina)">
+          <span>🔗</span>
+          <span class="hidden sm:inline">Mostrar</span>
+        </button>
+
+        <button onclick="openSettingsModal()" class="w-9 h-9 rounded-xl bg-surface-900 hover:bg-surface-800 border border-slate-800 flex items-center justify-center text-slate-300 hover:text-white transition" title="Configuración y Sincronización">
+          ⚙️
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main id="app-main" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8">
+    <!-- Renderizado dinámico -->
+  </main>
+
+  <!-- ==================== BARRA INFERIOR MÓVIL (PWA) ==================== -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface-950/95 backdrop-blur-lg border-t border-slate-800/90 px-2 flex items-center justify-around">
+    <button onclick="navigate('sets')" id="mnav-sets" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 text-slate-400">
+      <span class="text-lg leading-none">🗂️</span>
+      <span class="text-[10px] font-semibold">Sets</span>
+    </button>
+    <button onclick="navigate('collection')" id="mnav-collection" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 text-slate-400">
+      <span class="text-lg leading-none">🃏</span>
+      <span class="text-[10px] font-semibold">Cartas</span>
+    </button>
+    <button id="mnav-scan" onclick="openScannerModal('camera')" class="-mt-5 w-14 h-14 rounded-2xl bg-accent-gold text-surface-950 shadow-lg shadow-amber-500/25 flex flex-col items-center justify-center border-2 border-surface-950 active:scale-95 transition">
+      <span class="text-xl leading-none">📷</span>
+      <span class="text-[9px] font-extrabold uppercase tracking-tight">Scan</span>
+    </button>
+    <button onclick="navigate('boxes')" id="mnav-boxes" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 text-slate-400">
+      <span class="text-lg leading-none">📦</span>
+      <span class="text-[10px] font-semibold">Cajas</span>
+    </button>
+    <button onclick="openSettingsModal()" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 text-slate-400">
+      <span class="text-lg leading-none">⚙️</span>
+      <span class="text-[10px] font-semibold">Ajustes</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL 1: ESCÁNER IA + INTERNET/VOZ + LOTE ==================== -->
+  <div id="modal-scanner" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-surface-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Header -->
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800/80 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📷</span>
+          <h3 class="text-base font-bold text-white">Escanear y Agregar Cartas</h3>
+        </div>
+        <button onclick="closeScannerModal()" class="w-8 h-8 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+      </div>
+
+      <!-- 3 Tabs -->
+      <div class="px-5 pt-3 pb-2 border-b border-slate-800/60 shrink-0">
+        <div class="grid grid-cols-3 bg-surface-950 border border-slate-800 rounded-xl p-1 gap-1">
+          <button onclick="switchScannerTab('camera')" id="stab-camera" class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">📷 Cámara / Foto</button>
+          <button onclick="switchScannerTab('online')" id="stab-online" class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">🌐 Internet + Voz</button>
+          <button onclick="switchScannerTab('batch')"  id="stab-batch"  class="py-2 rounded-lg text-xs sm:text-sm font-bold transition">⚡ Lote / 30th</button>
+        </div>
+      </div>
+
+      <!-- Body scrollable -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+
+        <!-- ===== TAB A: CÁMARA / FOTO (GEMINI VISION + OCR FALLBACK) ===== -->
+        <div id="spanel-camera" class="space-y-4">
+          <!-- Visor de cámara / foto -->
+          <div class="relative rounded-2xl overflow-hidden bg-surface-950 border border-slate-800 aspect-[4/3] sm:aspect-video flex items-center justify-center">
+            <video id="cam-video" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+            <img id="cam-preview" class="hidden w-full h-full object-contain bg-black" alt="Vista previa" />
+            <canvas id="cam-canvas" class="hidden"></canvas>
+
+            <!-- Guía visual para cámara -->
+            <div id="cam-overlay" class="hidden absolute inset-0 pointer-events-none">
+              <div class="absolute inset-4 border-2 border-accent-gold/50 rounded-2xl"></div>
+              <div class="scan-laser absolute inset-x-4 top-4 h-0.5 bg-accent-gold shadow-[0_0_12px_#f5c542]"></div>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/70 text-[11px] font-medium text-slate-200 whitespace-nowrap">
+                Apunta a 1 carta o a varias cartas sobre la mesa
+              </div>
+            </div>
+
+            <!-- Estado inicial -->
+            <div id="cam-empty" class="text-center p-6 space-y-3">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-surface-850 border border-slate-700 flex items-center justify-center text-2xl">📸</div>
+              <div class="space-y-1">
+                <div class="text-sm font-bold text-white">Escáner IA en Tiempo Real</div>
+                <p class="text-xs text-slate-400 max-w-sm mx-auto">Toma una foto o sube una imagen de 1 carta o de un sobre completo. La IA detecta nombre, set, número, Reverse/Holo y busca su arte y precio oficial.</p>
+              </div>
+            </div>
+
+            <!-- Loading spinner -->
+            <div id="cam-loading" class="hidden absolute inset-0 bg-surface-950/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-4 text-center">
+              <div class="w-10 h-10 border-4 border-accent-gold/30 border-t-accent-gold rounded-full animate-spin"></div>
+              <div id="cam-loading-text" class="text-xs sm:text-sm font-semibold text-white">Analizando carta con Gemini Vision...</div>
+            </div>
+          </div>
+
+          <!-- Botones de acción de cámara -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-start-cam" onclick="startLiveCamera()" class="flex-1 py-2.5 px-4 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs sm:text-sm font-bold transition">
+              🎥 Abrir Cámara
+            </button>
+            <button id="btn-capture-cam" onclick="captureLivePhoto()" class="hidden flex-1 py-2.5 px-4 rounded-xl bg-accent-emerald hover:bg-emerald-400 text-surface-950 text-xs sm:text-sm font-bold transition">
+              📸 Capturar y Escanear
+            </button>
+            <button id="btn-stop-cam" onclick="stopLiveCamera()" class="hidden py-2.5 px-3 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-semibold transition">
+              Detener
+            </button>
+            <label class="flex-1 py-2.5 px-4 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-semibold text-center cursor-pointer transition">
+              🖼️ Subir Foto / Galería
+              <input type="file" accept="image/*" capture="environment" onchange="handleUploadedScanPhoto(event)" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Selector de motor -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 bg-surface-950/80 border border-slate-800 rounded-xl px-3.5 py-2">
+            <span>Motor: <strong class="text-accent-gold">Gemini Vision IA</strong> (múltiples cartas) + respaldo <strong class="text-sky-300">OCR gratis</strong></span>
+            <button onclick="openSettingsModal()" class="text-accent-cyan hover:underline font-semibold">API Key opcional →</button>
+          </div>
+
+          <!-- Resultados del escaneo -->
+          <div id="scan-results" class="space-y-2.5"></div>
+        </div>
+
+        <!-- ===== TAB B: INTERNET + VOZ (TCGdex & Pokémon TCG API v2) ===== -->
+        <div id="spanel-online" class="hidden space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <input type="text" id="online-search-input" onkeydown="if(event.key==='Enter') searchOnlineCards()" placeholder="Ej: Charizard ex, Mega Lucario, Pikachu 025, Umbreon..." class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-accent-gold" />
+              <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <button id="btn-voice-search" onclick="startVoiceSearch()" class="w-11 h-11 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 flex items-center justify-center text-lg transition" title="Dictar por voz (Español)">
+              🎙️
+            </button>
+            <button onclick="searchOnlineCards()" class="px-4 py-2.5 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs sm:text-sm font-bold transition">
+              Buscar
+            </button>
+          </div>
+          <p id="voice-status" class="text-xs text-slate-400">Busca cualquier carta de Pokémon en el mundo en tiempo real (TCGdex + Pokémon TCG API) y agrégala con 1 toque.</p>
+          <div id="online-results" class="space-y-2.5"></div>
+        </div>
+
+        <!-- ===== TAB C: LOTE / 30TH CELEBRATION ===== -->
+        <div id="spanel-batch" class="hidden space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">1. Elige el Set</label>
+            <div id="add-set-pills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">2. Variante por defecto</label>
+            <div id="add-variant-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          </div>
+
+          <div id="add-30th-shortcuts" class="hidden rounded-2xl bg-surface-850 border border-accent-purple/30 p-3.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-purple-300">✨ Atajos 30th Celebration</span>
+              <button type="button" onclick="quickAddDittoFromModal()" class="px-3 py-1.5 rounded-xl bg-accent-gold/15 hover:bg-accent-gold/25 border border-accent-gold/40 text-accent-gold text-xs font-bold transition">
+                ✨ Sumar Ditto MEP 106
+              </button>
+            </div>
+            <p class="text-xs text-slate-400">
+              Soporta <code class="text-white font-mono">R/G/B</code> (Mew RGB) · <code class="text-cyan-300 font-mono">E09–E16</code> (Energías Foil) · <code class="text-purple-300 font-mono">CC01–CC30</code> (Classic Collection).
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">3. Números de cartas</label>
+            <textarea id="add-input" rows="3" oninput="updateAddPreview()" placeholder="Ej: 004 010R 064R 104H (sufijos: R=Reverse, H=Holo/Hit, P=Promo)" class="w-full px-4 py-3 rounded-2xl bg-surface-950 border border-slate-700 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-accent-gold resize-none"></textarea>
+            <div id="add-preview" class="mt-2 text-xs text-slate-400 min-h-[20px]">Escribe uno o más números para ver la vista previa.</div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="button" id="btn-confirm-add" onclick="confirmBatchAdd()" disabled class="px-5 py-2.5 rounded-xl bg-accent-gold hover:bg-amber-400 disabled:opacity-40 text-surface-950 text-xs sm:text-sm font-bold transition">
+              Agregar cartas al álbum
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: MOSTRAR (MODO VITRINA) ==================== -->
+  <div id="modal-showcase" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-surface-900 border border-slate-800 rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800/80">
+        <h3 class="text-base font-bold text-white">🔗 Mostrar Colección (Modo Vitrina)</h3>
+        <button onclick="closeModal('modal-showcase')" class="w-8 h-8 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+      </div>
+      <div class="p-5 space-y-5">
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          Muestra tu carpeta a tus amigos o compártela como página web en <strong>modo solo lectura</strong> (nadie podrá borrar ni modificar tus cartas).
+        </p>
+
+        <!-- Toggle local -->
+        <div class="rounded-2xl bg-surface-950 border border-slate-800 p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-bold text-white">Activar Modo Vitrina aquí</div>
+            <div class="text-xs text-slate-400 mt-0.5">Ideal si vas a pasar tu celular para que vean tus cartas.</div>
+          </div>
+          <button onclick="toggleLocalShowcase()" id="btn-toggle-showcase" class="px-4 py-2 rounded-xl bg-accent-purple hover:bg-purple-500 text-white text-xs font-bold transition shrink-0">
+            Activar
+          </button>
+        </div>
+
+        <!-- Enlace compartible -->
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Enlace web compartible (Solo Lectura)</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="showcase-url-input" readonly class="flex-1 px-3 py-2.5 rounded-xl bg-surface-950 border border-slate-800 text-xs font-mono text-slate-300 focus:outline-none" />
+            <button onclick="copyShowcaseUrl()" class="px-4 py-2.5 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs font-bold shrink-0 transition">
+              Copiar Link
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500">El enlace incluye tu colección compactada. Cuando publiques este archivo en Vercel o GitHub Pages, cualquiera que abra el link verá tu carpeta en vivo.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: AJUSTES, SYNC PC/MÓVIL Y RESPALDO ==================== -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-surface-900 border border-slate-800 rounded-3xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800/80 shrink-0">
+        <h3 class="text-base font-bold text-white">⚙️ Ajustes, Sincronización y Respaldo</h3>
+        <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm">
+
+        <!-- 1. Código de Sincronización rápida PC <-> Celular -->
+        <div class="rounded-2xl bg-surface-950 border border-slate-800 p-4 space-y-3">
+          <div class="font-bold text-white flex items-center gap-2"><span>📲</span><span>Sincronizar PC ↔ Celular (Código rápido)</span></div>
+          <p class="text-xs text-slate-400">Copia este código en tu PC y pégalo en tu celular (o viceversa) para pasar toda tu colección en 1 segundo.</p>
+          <div class="flex gap-2">
+            <button onclick="copySyncCode()" class="flex-1 py-2 px-3 rounded-xl bg-accent-cyan/15 hover:bg-accent-cyan/25 border border-accent-cyan/40 text-accent-cyan text-xs font-bold transition">
+              📋 Copiar mi Código Sync
+            </button>
+            <button onclick="document.getElementById('sync-paste-box').classList.toggle('hidden')" class="flex-1 py-2 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+              📥 Pegar Código Sync
+            </button>
+          </div>
+          <div id="sync-paste-box" class="hidden space-y-2 pt-1">
+            <textarea id="sync-paste-input" rows="2" placeholder="Pega aquí tu código Sync..." class="w-full px-3 py-2 rounded-xl bg-surface-900 border border-slate-700 text-xs font-mono text-white"></textarea>
+            <button onclick="applySyncCode()" class="w-full py-2 rounded-xl bg-accent-emerald text-surface-950 text-xs font-bold">Aplicar Código Sync</button>
+          </div>
+        </div>
+
+        <!-- 2. Nube automática opcional (JSONBin) -->
+        <div class="rounded-2xl bg-surface-950 border border-slate-800 p-4 space-y-3">
+          <div class="font-bold text-white flex items-center gap-2"><span>☁️</span><span>Nube Automática (JSONBin.io — Opcional)</span></div>
+          <p class="text-xs text-slate-400">Si creas un Bin gratuito en jsonbin.io, puedes subir y bajar tu colección con un botón desde cualquier dispositivo.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="cfg-jsonbin-id" placeholder="Bin ID (ej: 65f8a...)" class="px-3 py-2 rounded-xl bg-surface-900 border border-slate-700 text-xs font-mono text-white" />
+            <input type="password" id="cfg-jsonbin-key" placeholder="X-Master-Key" class="px-3 py-2 rounded-xl bg-surface-900 border border-slate-700 text-xs font-mono text-white" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveCloudConfig()" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-semibold text-white">Guardar claves</button>
+            <button onclick="pushToCloud()" class="px-3 py-1.5 rounded-lg bg-accent-gold/15 border border-accent-gold/40 text-accent-gold text-xs font-bold">⬆️ Subir a Nube</button>
+            <button onclick="pullFromCloud()" class="px-3 py-1.5 rounded-lg bg-accent-emerald/15 border border-accent-emerald/40 text-accent-emerald text-xs font-bold">⬇️ Bajar de Nube</button>
+          </div>
+        </div>
+
+        <!-- 3. Gemini API Key opcional para Escáner IA fuera de Canvas -->
+        <div class="rounded-2xl bg-surface-950 border border-slate-800 p-4 space-y-2.5">
+          <div class="font-bold text-white flex items-center gap-2"><span>🤖</span><span>API Key de Gemini Vision (Opcional)</span></div>
+          <p class="text-xs text-slate-400">Aquí en Preview funciona automático. Si publicas el archivo en Vercel/GitHub Pages, pega aquí tu clave gratuita de Google AI Studio para usar el escáner IA.</p>
+          <div class="flex gap-2">
+            <input type="password" id="cfg-gemini-key" placeholder="AIzaSy..." class="flex-1 px-3 py-2 rounded-xl bg-surface-900 border border-slate-700 text-xs font-mono text-white" />
+            <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-accent-gold text-surface-950 text-xs font-bold">Guardar</button>
+          </div>
+        </div>
+
+        <!-- 4. Exportar / Importar / Sync API / Restaurar -->
+        <div class="space-y-2.5">
+          <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Archivos y Catálogo</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button onclick="syncAPIs(true)" class="py-2.5 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-200">🔄 Sync Nombres</button>
+            <button onclick="exportTXT()" class="py-2.5 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-200">📄 Exportar .TXT</button>
+            <button onclick="exportCSV()" class="py-2.5 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-200">📊 Exportar .CSV</button>
+            <button onclick="exportJSON()" class="py-2.5 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-200">💾 Exportar .JSON</button>
+            <label class="py-2.5 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-200 text-center cursor-pointer">
+              📥 Importar .JSON
+              <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+            </label>
+            <button onclick="closeModal('modal-settings'); openModal('modal-restore')" class="py-2.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-bold text-amber-300">↺ Base 59/59</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: INSPECTOR HOLOGRÁFICO 3D ==================== -->
+  <div id="modal-inspector" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
+    <div class="bg-surface-900 border border-slate-800 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800/80">
+        <span id="inspector-title" class="text-xs font-mono font-semibold text-slate-400 uppercase tracking-wider">Inspector de Carta</span>
+        <button onclick="closeModal('modal-inspector')" class="w-8 h-8 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+      </div>
+      <div id="inspector-body" class="p-5 sm:p-6 max-h-[85vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: AGREGAR / EDITAR CAJA ==================== -->
+  <div id="modal-box" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-surface-900 border border-slate-800 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800/80">
+        <h3 id="box-modal-title" class="text-base font-bold text-white">Nueva compra / caja</h3>
+        <button onclick="closeModal('modal-box')" class="w-8 h-8 rounded-lg hover:bg-surface-800 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+      </div>
+      <form onsubmit="saveBoxForm(event)" class="p-5 space-y-4">
+        <input type="hidden" id="box-edit-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">Nombre del producto *</label>
+          <input type="text" id="box-name" required placeholder="Ej: Delta Reign Booster Bundle" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-accent-gold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">Detalle / Contenido</label>
+          <input type="text" id="box-detail" placeholder="Ej: 6 sobres sellados de Delta Reign (ME06)" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-accent-gold" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Sobres</label>
+            <input type="number" id="box-packs" value="6" min="0" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-accent-gold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Precio (Ft)</label>
+            <input type="number" id="box-price" value="12490" min="0" class="w-full px-3 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-accent-gold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Estado</label>
+            <select id="box-status" class="w-full px-2.5 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-accent-gold">
+              <option value="Por abrir">Por abrir</option>
+              <option value="Abierto">Abierto</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800/80">
+          <button type="button" onclick="closeModal('modal-box')" class="px-4 py-2 rounded-xl bg-surface-800 text-xs font-semibold text-slate-300">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-accent-gold text-surface-950 text-xs font-bold">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: RESTAURAR BASE 59/59 ==================== -->
+  <div id="modal-restore" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-surface-900 border border-slate-800 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div>
+        <h3 class="text-base font-bold text-white">Restaurar colección base 59/59</h3>
+        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">Volverás a cargar tus 59 cartas verificadas exactas (51 casillas únicas) y tus 4 productos registrados (52.000 Ft).</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('modal-restore')" class="px-4 py-2 rounded-xl bg-surface-800 text-xs font-semibold text-slate-300">Cancelar</button>
+        <button onclick="restoreBase()" class="px-4 py-2 rounded-xl bg-accent-emerald text-surface-950 text-xs font-bold">Restaurar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-4 right-4 z-50 flex flex-col gap-2 items-end pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, SETS DEFINITION & KNOWN CATALOG
+    // =========================================================================
+    const STORAGE_KEY = 'pokedex_tcg_pwa_v80';
+    const CACHE_KEY   = 'pokedex_tcg_pwa_v80_cache';
+    const CFG_KEY     = 'pokedex_tcg_pwa_v80_cfg';
+    const RATE_EUR    = 0.002722;
+    const RATE_CLP    = 3.032;
+
+    const SET_GROUPS = [
+      {
+        id: '30th',
+        title: '✨ 30th Celebration (Aniversario)',
+        sets: [
+          { id: '30C',   code: '30C',   name: '30th Celebration',          subtitle: 'Set principal · 30 Pikachus · Mew RGB', total: 161, accent: 'purple', cdn: null },
+          { id: '30CC',  code: '30CC',  name: 'Classic Collection',        subtitle: 'Reimpresiones clásicas foil',           total: 30,  accent: 'gold',   cdn: null },
+          { id: 'MEP30', code: 'MEP30', name: 'Promos 30th Celebration',   subtitle: 'Incluye Ditto Promo MEP 106',           total: 10,  accent: 'purple', cdn: null, numOffset: 101 },
+          { id: 'MEE30', code: 'MEE30', name: 'Energías Foil YOSHIROTTEN', subtitle: 'Energías holográficas de aniversario',  total: 8,   accent: 'cyan',   cdn: null, numOffset: 9 }
+        ]
+      },
+      {
+        id: 'mega',
+        title: '🔥 Era Mega Evolution',
+        sets: [
+          { id: 'MEG', code: 'MEG', name: 'Mega Evolution Base',   subtitle: '#001–#132 Base · #133–#188 Secretas', total: 188, accent: 'emerald', cdn: 'MEG' },
+          { id: 'PFL', code: 'PFL', name: 'Phantasmal Flames',     subtitle: '#001–#094 Base · #095–#130 Secretas', total: 130, accent: 'emerald', cdn: 'PFL' },
+          { id: 'MEP', code: 'MEP', name: 'Promos Mega Evolution', subtitle: 'Black Star Promos · Golduck #008',    total: 20,  accent: 'cyan',    cdn: 'MEP' },
+          { id: 'MEE', code: 'MEE', name: 'Energías Básicas',      subtitle: 'Energías básicas Mega Evolution',     total: 8,   accent: 'cyan',    cdn: null },
+          { id: 'DLR', code: 'DLR', name: 'Delta Reign (ME06)',    subtitle: 'Expansión Mega Rayquaza ex',          total: 160, accent: 'slate',   cdn: null, badge: 'Próximo set' }
+        ]
+      },
+      {
+        id: 'other',
+        title: '🌐 Otros Sets (Escaneadas / Online)',
+        sets: [
+          { id: 'EXT', code: 'EXT', name: 'Otros Sets (EXT)', subtitle: 'Cartas de cualquier expansión escaneadas o buscadas online', total: 0, accent: 'cyan', cdn: null, dynamic: true }
+        ]
+      }
+    ];
+
+    const ALL_SETS = SET_GROUPS.flatMap(g => g.sets);
+    const SET_MAP  = Object.fromEntries(ALL_SETS.map(s => [s.id, s]));
+
+    // Energías MEE (#001–#008) & MEE30 (#009–#016)
+    const ENERGY_INFO = {
+      1:  { name: 'Basic Grass Energy',           short: 'Grass',          c1: '#22c55e', c2: '#14532d' },
+      2:  { name: 'Basic Fire Energy',            short: 'Fire',           c1: '#f97316', c2: '#991b1b' },
+      3:  { name: 'Basic Water Energy',           short: 'Water',          c1: '#38bdf8', c2: '#075985' },
+      4:  { name: 'Basic Lightning Energy',       short: 'Lightning',      c1: '#facc15', c2: '#854d0e' },
+      5:  { name: 'Basic Psychic Energy',         short: 'Psychic',        c1: '#c084fc', c2: '#581c87' },
+      6:  { name: 'Basic Fighting Energy',        short: 'Fighting',       c1: '#fb923c', c2: '#7c2d12' },
+      7:  { name: 'Basic Darkness Energy',        short: 'Darkness',       c1: '#64748b', c2: '#0f172a' },
+      8:  { name: 'Basic Metal Energy',           short: 'Metal',          c1: '#cbd5e1', c2: '#334155' },
+      9:  { name: 'Grass Energy Foil (30th)',     short: 'Grass 30th',     c1: '#4ade80', c2: '#064e3b', foil: true },
+      10: { name: 'Fire Energy Foil (30th)',      short: 'Fire 30th',      c1: '#fb923c', c2: '#7f1d1d', foil: true },
+      11: { name: 'Water Energy Foil (30th)',     short: 'Water 30th',     c1: '#38bdf8', c2: '#0c4a6e', foil: true },
+      12: { name: 'Lightning Energy Foil (30th)', short: 'Lightning 30th', c1: '#fde047', c2: '#713f12', foil: true },
+      13: { name: 'Psychic Energy Foil (30th)',   short: 'Psychic 30th',   c1: '#e879f9', c2: '#4c1d95', foil: true },
+      14: { name: 'Fighting Energy Foil (30th)',  short: 'Fighting 30th',  c1: '#fdba74', c2: '#7c2d12', foil: true },
+      15: { name: 'Darkness Energy Foil (30th)',  short: 'Darkness 30th',  c1: '#94a3b8', c2: '#020617', foil: true },
+      16: { name: 'Metal Energy Foil (30th)',     short: 'Metal 30th',     c1: '#f8fafc', c2: '#1e293b', foil: true }
+    };
+
+    // Known Card Names, Rarities & Market Prices
+    const KNOWN_CARDS = {
+      'MEG-4':   { name: 'Exeggcute', rarity: 'Common' },
+      'MEG-10':  { name: 'Meganium', rarity: 'Holo Rare ★' },
+      'MEG-12':  { name: 'Celebi', rarity: 'Uncommon' },
+      'MEG-16':  { name: 'Nincada', rarity: 'Common' },
+      'MEG-24':  { name: 'Pyroar', rarity: 'Uncommon' },
+      'MEG-25':  { name: 'Volcanion', rarity: 'Uncommon' },
+      'MEG-53':  { name: 'Heliolisk', rarity: 'Uncommon' },
+      'MEG-64':  { name: 'Xerneas', rarity: 'Rare' },
+      'MEG-88':  { name: 'Yveltal', rarity: 'Holo Rare ★' },
+      'MEG-91':  { name: 'Shroodle', rarity: 'Common' },
+      'MEG-104': { name: 'Mega Kangaskhan ex', rarity: 'Double Rare ★★', est: '~$2.50 USD' },
+      'MEG-128': { name: 'Strange Timepiece', rarity: 'Uncommon Trainer' },
+      'MEG-132': { name: "Wally's Compassion", rarity: 'Uncommon Trainer' },
+      'MEG-133': { name: 'Bulbasaur', rarity: 'Illustration Rare ★', est: '~$17 USD' },
+      'MEG-134': { name: 'Ivysaur', rarity: 'Illustration Rare ★', est: '~$15 USD' },
+      'MEG-138': { name: 'Vulpix', rarity: 'Illustration Rare ★', est: '~$15 USD' },
+      'MEG-177': { name: 'Mega Venusaur ex', rarity: 'Special Illustration Rare ★★', est: '~$100 USD' },
+      'MEG-178': { name: 'Mega Gardevoir ex', rarity: 'Special Illustration Rare ★★', est: '~$136 USD' },
+      'MEG-179': { name: 'Mega Lucario ex', rarity: 'Special Illustration Rare ★★', est: '~$137 USD' },
+      'MEG-180': { name: 'Mega Absol ex', rarity: 'Special Illustration Rare ★★', est: '~$38 USD' },
+      'MEG-181': { name: 'Mega Latias ex', rarity: 'Special Illustration Rare ★★', est: '~$53 USD' },
+      'MEG-182': { name: 'Mega Kangaskhan ex', rarity: 'Special Illustration Rare ★★', est: '~$43 USD' },
+      'MEG-184': { name: "Lillie's Determination", rarity: 'Special Illustration Rare ★★', est: '~$43 USD' },
+      'MEG-187': { name: 'Mega Gardevoir ex', rarity: 'Mega Hyper Rare ★★★', est: '~$141 USD' },
+      'MEG-188': { name: 'Mega Lucario ex', rarity: 'Mega Hyper Rare ★★★', est: '~$173 USD' },
+
+      'PFL-1':   { name: 'Oddish', rarity: 'Promo Blíster Cosmos Holo' },
+      'PFL-2':   { name: 'Gloom', rarity: 'Promo Blíster Cosmos Holo' },
+      'PFL-3':   { name: 'Vileplume', rarity: 'Promo Blíster Cosmos Holo' },
+      'PFL-56':  { name: 'Mega Gengar ex', rarity: 'Double Rare ★★', est: '~$2.50 USD' },
+      'PFL-61':  { name: 'Mega Sharpedo ex', rarity: 'Double Rare ★★', est: '~$1.50 USD' },
+      'PFL-109': { name: 'Mega Charizard X ex', rarity: 'Ultra Rare ★★', est: '~$18 USD' },
+      'PFL-125': { name: 'Mega Charizard X ex', rarity: 'Special Illustration Rare ★★', est: '~$504 USD' },
+      'PFL-127': { name: 'Mega Sharpedo ex', rarity: 'Special Illustration Rare ★★', est: '~$15 USD' },
+      'PFL-129': { name: 'Dawn', rarity: 'Special Illustration Rare ★★', est: '~$17 USD' },
+      'PFL-130': { name: 'Mega Charizard X ex', rarity: 'Mega Hyper Rare ★★★', est: '~$181 USD' },
+
+      'MEP-8':   { name: 'Golduck', rarity: 'Black Star Promo Cosmos Holo', est: '~$2.00 USD' },
+
+      'MEP30-101': { name: 'Pikachu (30th Promo)', rarity: '30th Black Star Promo' },
+      'MEP30-102': { name: 'Eevee (2-Pack Blister)', rarity: '30th Black Star Promo' },
+      'MEP30-103': { name: 'Articuno (Poster Promo)', rarity: '30th Black Star Promo' },
+      'MEP30-104': { name: 'Zapdos (Poster Promo)', rarity: '30th Black Star Promo' },
+      'MEP30-105': { name: 'Moltres (Poster Promo)', rarity: '30th Black Star Promo' },
+      'MEP30-106': { name: 'Ditto (Premium Collection)', rarity: '30th Full Art Promo' },
+      'MEP30-107': { name: 'Nidorina (ETB Promo)', rarity: '30th Full Art Promo' },
+      'MEP30-108': { name: 'Mewtwo (Figure Collection)', rarity: '30th Holo Promo' },
+      'MEP30-109': { name: 'Sylveon ex (Tin Promo)', rarity: '30th ex Promo' },
+      'MEP30-110': { name: 'Greninja ex (Tin Promo)', rarity: '30th ex Promo' },
+
+      '30C-149': { name: 'Pikachu ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-150': { name: 'Pikachu ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-151': { name: 'Mewtwo ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-152': { name: 'Mew ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-153': { name: 'Sylveon ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-154': { name: 'Gengar ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-156': { name: 'Salamence ex', rarity: 'Special Illustration Rare ★★' },
+      '30C-157': { name: 'Mewtwo ex Futuristic', rarity: 'YOSHIROTTEN Special' },
+      '30C-158': { name: 'Mew ex Futuristic', rarity: 'YOSHIROTTEN Special' },
+      '30C-159': { name: 'Mew Red (R/RGB)', rarity: 'Prismatic RGB Rare' },
+      '30C-160': { name: 'Mew Green (G/RGB)', rarity: 'Prismatic RGB Rare' },
+      '30C-161': { name: 'Mew Blue (B/RGB)', rarity: 'Prismatic RGB Rare' }
+    };
+
+    for (let i = 23; i <= 52; i++) {
+      KNOWN_CARDS[`30C-${i}`] = { name: `Pikachu (${String(i - 22).padStart(2, '0')}/30)`, rarity: 'Pikachu Rare ⚡' };
+    }
+
+    const CLASSIC_NAMES = [
+      'Pikachu', 'Charizard', 'Blastoise', 'Venusaur', 'Mewtwo',
+      'Umbreon', 'Rayquaza', 'Lugia', 'Ho-Oh', 'Gardevoir',
+      'Shining Celebi', 'Dark Tyranitar', 'Scizor ex', 'Metagross', 'Palkia LV.X',
+      'Gengar', 'Darkrai & Cresselia LEGEND (Top)', 'Darkrai & Cresselia LEGEND (Bottom)', 'N', 'Genesect EX',
+      'M Gardevoir EX', 'Greninja BREAK', 'Solgaleo GX', 'Buzzwole GX', 'Pikachu & Zekrom GX',
+      'Zacian V', 'Raikou', 'Mew VMAX', 'Arceus VSTAR', 'Magikarp'
+    ];
+    CLASSIC_NAMES.forEach((n, idx) => {
+      KNOWN_CARDS[`30CC-${idx + 1}`] = { name: n, rarity: 'Classic Collection Foil' };
+    });
+
+    // =========================================================================
+    // 2. INITIAL VERIFIED 59 CARDS (51 SLOTS) & 4 PRODUCTS (52,000 Ft)
+    // =========================================================================
+    function mkCard(set, num, counts, customName = '', extra = {}) {
+      return {
+        set, num,
+        normal:  counts.normal  || 0,
+        reverse: counts.reverse || 0,
+        hit:     counts.hit     || 0,
+        promo:   counts.promo   || 0,
+        name: customName,
+        notes: extra.notes || '',
+        customImage: extra.customImage || '',
+        extSetName: extra.extSetName || '',
+        extRarity: extra.extRarity || '',
+        extPrice: extra.extPrice || ''
+      };
+    }
+
+    function buildInitialCards() {
+      const c = {};
+      const add = (set, num, counts, name = '') => { c[`${set}-${num}`] = mkCard(set, num, counts, name); };
+
+      // MEP (1 card · 1 slot)
+      add('MEP', 8, { promo: 1 }, 'Golduck');
+
+      // PFL (13 cards · 13 slots)
+      add('PFL', 1,  { promo: 1 }, 'Oddish');
+      add('PFL', 2,  { promo: 1 }, 'Gloom');
+      add('PFL', 3,  { promo: 1 }, 'Vileplume');
+      add('PFL', 27, { normal: 1 });
+      add('PFL', 33, { reverse: 1 });
+      add('PFL', 38, { normal: 1 });
+      add('PFL', 42, { normal: 1 });
+      add('PFL', 48, { normal: 1 });
+      add('PFL', 51, { normal: 1 });
+      add('PFL', 61, { hit: 1 }, 'Mega Sharpedo ex');
+      add('PFL', 64, { normal: 1 });
+      add('PFL', 81, { reverse: 1 });
+      add('PFL', 91, { normal: 1 });
+
+      // MEG (40 cards · 34 slots)
+      add('MEG', 4,   { normal: 1 }, 'Exeggcute');
+      add('MEG', 10,  { hit: 2, reverse: 1 }, 'Meganium');
+      add('MEG', 12,  { normal: 2 }, 'Celebi');
+      add('MEG', 16,  { normal: 1 }, 'Nincada');
+      add('MEG', 24,  { normal: 1 }, 'Pyroar');
+      add('MEG', 25,  { normal: 1 }, 'Volcanion');
+      add('MEG', 32,  { normal: 1 });
+      add('MEG', 33,  { normal: 1 });
+      add('MEG', 41,  { normal: 1 });
+      add('MEG', 53,  { normal: 2 }, 'Heliolisk');
+      add('MEG', 54,  { normal: 1 });
+      add('MEG', 61,  { normal: 1 });
+      add('MEG', 64,  { reverse: 2 }, 'Xerneas');
+      add('MEG', 65,  { normal: 1 });
+      add('MEG', 68,  { normal: 1 });
+      add('MEG', 70,  { reverse: 1 });
+      add('MEG', 71,  { reverse: 1 });
+      add('MEG', 81,  { normal: 1 });
+      add('MEG', 84,  { normal: 1 });
+      add('MEG', 88,  { hit: 1 }, 'Yveltal');
+      add('MEG', 91,  { normal: 1 }, 'Shroodle');
+      add('MEG', 93,  { reverse: 1 });
+      add('MEG', 96,  { normal: 1 });
+      add('MEG', 102, { normal: 1 });
+      add('MEG', 103, { normal: 1 });
+      add('MEG', 104, { hit: 1 }, 'Mega Kangaskhan ex');
+      add('MEG', 106, { normal: 1 });
+      add('MEG', 112, { normal: 1 });
+      add('MEG', 117, { normal: 1 });
+      add('MEG', 121, { normal: 1 });
+      add('MEG', 124, { reverse: 1 });
+      add('MEG', 128, { normal: 1, reverse: 1 }, 'Strange Timepiece');
+      add('MEG', 130, { normal: 1 });
+      add('MEG', 132, { normal: 1 }, "Wally's Compassion");
+
+      // MEE (5 cards · 3 slots)
+      add('MEE', 2, { normal: 1 }, 'Basic Fire Energy');
+      add('MEE', 3, { normal: 1 }, 'Basic Water Energy');
+      add('MEE', 8, { normal: 3 }, 'Basic Metal Energy');
+
+      return c;
+    }
+
+    const INITIAL_BOXES = [
+      { id: 'b1', name: 'Mega Evolution 3-Pack Blister – Golduck', detail: '3 sobres MEG + Promo Golduck MEP 008', packs: 3, priceFt: 8000, status: 'Abierto', defaultSet: 'MEG' },
+      { id: 'b2', name: 'Enhanced 2-Pack Blister – Oddish, Gloom & Vileplume', detail: '1 sobre MEG + 1 sobre PFL + 3 promos', packs: 2, priceFt: 6000, status: 'Abierto', defaultSet: 'PFL' },
+      { id: 'b3', name: '30th Celebration Ditto Premium Collection', detail: '8 sobres 30th (48 foil) + Ditto Promo MEP 106 + marco acrílico', packs: 8, priceFt: 20000, status: 'Por abrir', defaultSet: '30C' },
+      { id: 'b4', name: '30th Celebration Binder Collection', detail: '5 sobres 30th (30 foil) + Carpeta 9 bolsillos 30th', packs: 5, priceFt: 18000, status: 'Por abrir', defaultSet: '30C' }
+    ];
+
+    // =========================================================================
+    // 3. STATE, CONFIG & STORAGE
+    // =========================================================================
+    let state = { cards: {}, wishlist: {}, boxes: [] };
+    let apiCache = { names: {} };
+    let cfg = { geminiKey: '', jsonbinId: '', jsonbinKey: '' };
+    let lastUndoSnapshot = null;
+    let liveStream = null;
+    let lastScannedItems = [];
+
+    let ui = {
+      route: 'sets',          // 'sets' | 'set' | 'collection' | 'boxes'
+      activeSet: 'MEG',
+      ownership: 'all',       // 'all' | 'owned' | 'missing'
+      extraFilter: 'all',     // 'all' | 'hits' | 'reverse' | 'dupes' | 'wishlist'
+      sub30c: 'all',
+      sort: 'num',
+      view: 'grid',
+      page: 1,
+      search: '',
+      colSet: 'ALL',
+      addSet: '30C',
+      addVariant: 'hit',
+      scannerTab: 'camera',
+      showcaseMode: false,
+      showcaseFromUrl: false
+    };
+
+    function cardTotal(c) {
+      if (!c) return 0;
+      return (c.normal || 0) + (c.reverse || 0) + (c.hit || 0) + (c.promo || 0);
+    }
+
+    function loadState() {
+      try {
+        const cfgRaw = localStorage.getItem(CFG_KEY);
+        if (cfgRaw) cfg = { ...cfg, ...JSON.parse(cfgRaw) };
+
+        // Check if opened via Showcase URL (#vitrina=...)
+        if (window.location.hash && window.location.hash.startsWith('#vitrina=')) {
+          const encoded = window.location.hash.slice('#vitrina='.length);
+          const decoded = decodeCompactState(encoded);
+          if (decoded) {
+            state.cards = decoded.cards;
+            state.wishlist = decoded.wishlist || {};
+            state.boxes = JSON.parse(JSON.stringify(INITIAL_BOXES));
+            ui.showcaseMode = true;
+            ui.showcaseFromUrl = true;
+            ui.route = 'collection';
+            return;
+          }
+        }
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.cards = parsed.cards || buildInitialCards();
+          state.wishlist = parsed.wishlist || {};
+          state.boxes = Array.isArray(parsed.boxes) && parsed.boxes.length ? parsed.boxes : JSON.parse(JSON.stringify(INITIAL_BOXES));
+        } else {
+          state.cards = buildInitialCards();
+          state.wishlist = { 'MEG-179': true, 'PFL-125': true, '30C-159': true };
+          state.boxes = JSON.parse(JSON.stringify(INITIAL_BOXES));
+          saveState();
+        }
+        const cRaw = localStorage.getItem(CACHE_KEY);
+        if (cRaw) apiCache = JSON.parse(cRaw);
+      } catch {
+        state.cards = buildInitialCards();
+        state.wishlist = {};
+        state.boxes = JSON.parse(JSON.stringify(INITIAL_BOXES));
+      }
+    }
+
+    function saveState() {
+      if (ui.showcaseFromUrl) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(CACHE_KEY, JSON.stringify(apiCache));
+      } catch {
+        showToast('Espacio lleno en el navegador. Usa fotos más ligeras.', 'error');
+      }
+    }
+
+    function saveCfg() {
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (_) {}
+    }
+
+    // =========================================================================
+    // 4. HELPERS & CARD METADATA
+    // =========================================================================
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function pad3(n) { return String(n).padStart(3, '0'); }
+    function keyOf(set, num) { return `${set}-${num}`; }
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    function formatNum(set, num) {
+      if (set === '30C') {
+        if (num === 159) return 'R/RGB';
+        if (num === 160) return 'G/RGB';
+        if (num === 161) return 'B/RGB';
+      }
+      if (set === '30CC') return `#${pad2(num)}`;
+      if (set === 'EXT')  return `#${num}`;
+      return `#${pad3(num)}`;
+    }
+
+    function getCardName(set, num) {
+      const k = keyOf(set, num);
+      if (state.cards[k]?.name) return state.cards[k].name;
+      if (apiCache.names[k]) return apiCache.names[k];
+      if (KNOWN_CARDS[k]?.name) return KNOWN_CARDS[k].name;
+      if ((set === 'MEE' || set === 'MEE30') && ENERGY_INFO[num]) return ENERGY_INFO[num].name;
+      if (set === '30C' && num >= 129 && num <= 146) return `Illustration Rare #${num}`;
+      if (set === '30C' && num >= 147 && num <= 158) return `Special Illustration Rare #${num}`;
+      return `${set} ${formatNum(set, num)}`;
+    }
+
+    function getCardRarity(set, num) {
+      const k = keyOf(set, num);
+      if (state.cards[k]?.extRarity) return state.cards[k].extRarity;
+      if (KNOWN_CARDS[k]?.rarity) return KNOWN_CARDS[k].rarity;
+      if (set === 'MEE') return 'Basic Energy';
+      if (set === 'MEE30') return 'YOSHIROTTEN Foil Energy';
+      if (set === '30C') return num >= 129 ? 'Secret Rare' : '30th Holo';
+      if (set === '30CC') return 'Classic Collection Foil';
+      if (set === 'MEP' || set === 'MEP30') return 'Black Star Promo';
+      return 'Set Card';
+    }
+
+    function getSetNumbers(setId) {
+      const meta = SET_MAP[setId];
+      if (meta.dynamic) {
+        return Object.values(state.cards)
+          .filter(c => c.set === setId && cardTotal(c) > 0)
+          .map(c => c.num)
+          .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+      }
+      const start = meta.numOffset || 1;
+      const arr = [];
+      for (let i = 0; i < meta.total; i++) arr.push(start + i);
+      return arr;
+    }
+
+    function getSetStats(setId) {
+      const meta = SET_MAP[setId];
+      const nums = getSetNumbers(setId);
+      let unique = 0, copies = 0;
+      nums.forEach(n => {
+        const t = cardTotal(state.cards[keyOf(setId, n)]);
+        if (t > 0) { unique++; copies += t; }
+      });
+      const total = meta.dynamic ? unique : nums.length;
+      const pct = total ? ((unique / total) * 100) : 0;
+      return { unique, copies, total, pct };
+    }
+
+    function getGlobalStats() {
+      const ownedList = Object.values(state.cards).filter(c => cardTotal(c) > 0);
+      const unique = ownedList.length;
+      const copies = ownedList.reduce((s, c) => s + cardTotal(c), 0);
+      const extraDupes = ownedList.reduce((s, c) => s + Math.max(0, cardTotal(c) - 1), 0);
+      const pendingBoxes = state.boxes.filter(b => b.status !== 'Abierto');
+      const pendingPacks = pendingBoxes.reduce((s, b) => s + (Number(b.packs) || 0), 0);
+      return { unique, copies, extraDupes, pendingPacks, pendingBoxesCount: pendingBoxes.length };
+    }
+
+    // =========================================================================
+    // 5. SMART IMAGE & SVG RENDERING (ZERO BROKEN IMAGES)
+    // =========================================================================
+    function energyIconPath(idx) {
+      const icons = {
+        1: '<path d="M32 10c11 4 17 15 15 26-2 10-12 16-15 16s-13-6-15-16c-2-11 4-22 15-26z" fill="white"/><path d="M32 22v28" stroke="#14532d" stroke-width="2.5" stroke-linecap="round"/>',
+        2: '<path d="M32 10c7 10 14 16 14 26a14 14 0 0 1-28 0c0-7 4-13 8-18 0 4 2 6 4 7 0-5 1-10 2-15z" fill="white"/>',
+        3: '<path d="M32 10C24 22 18 30 18 37a14 14 0 0 0 28 0c0-7-6-15-14-27z" fill="white"/>',
+        4: '<polygon points="35,10 18,35 31,35 28,54 46,28 33,28" fill="white"/>',
+        5: '<ellipse cx="32" cy="32" rx="18" ry="11" fill="none" stroke="white" stroke-width="3.5"/><circle cx="32" cy="32" r="6" fill="white"/>',
+        6: '<path d="M22 26h20v14c0 6-4 10-10 10s-10-4-10-10V26z" fill="white"/><rect x="21" y="18" width="5" height="9" rx="2" fill="white"/><rect x="27" y="16" width="5" height="11" rx="2" fill="white"/><rect x="33" y="16" width="5" height="11" rx="2" fill="white"/><rect x="39" y="19" width="5" height="8" rx="2" fill="white"/>',
+        7: '<path d="M38 14a18 18 0 1 0 12 30 14 14 0 1 1-12-30z" fill="white"/>',
+        8: '<polygon points="32,11 50,24 44,48 20,48 14,24" fill="none" stroke="white" stroke-width="3.5"/><circle cx="32" cy="31" r="6" fill="white"/>'
+      };
+      return icons[idx] || icons[8];
+    }
+
+    function renderEnergySVG(num) {
+      const info = ENERGY_INFO[num] || ENERGY_INFO[8];
+      const baseIdx = num > 8 ? num - 8 : num;
+      const bg = info.foil
+        ? `linear-gradient(135deg, ${info.c2} 0%, ${info.c1} 45%, #a855f7 80%, ${info.c2} 100%)`
+        : `radial-gradient(circle at 30% 25%, ${info.c1}, ${info.c2} 85%)`;
+      return `
+        <div class="w-full h-full flex flex-col items-center justify-between p-3 text-center relative overflow-hidden" style="background:${bg}">
+          ${info.foil ? `<div class="absolute inset-0 opacity-25 pointer-events-none" style="background:repeating-linear-gradient(55deg,transparent 0px,transparent 6px,rgba(255,255,255,0.45) 6px,rgba(255,255,255,0.45) 8px)"></div>` : ''}
+          <div class="w-full flex items-center justify-between text-[8px] font-mono font-bold text-white/90 uppercase z-10">
+            <span>${info.foil ? 'YOSHIROTTEN' : 'ENERGY'}</span>
+            <span>MEE ${pad3(num)}</span>
+          </div>
+          <div class="w-16 h-16 rounded-full bg-black/25 border-2 ${info.foil ? 'border-accent-gold' : 'border-white/60'} flex items-center justify-center shadow-lg z-10">
+            <svg viewBox="0 0 64 64" class="w-11 h-11">${energyIconPath(baseIdx)}</svg>
+          </div>
+          <div class="z-10">
+            <div class="text-[10px] font-extrabold tracking-wider text-white uppercase">${esc(info.short)}</div>
+            <div class="text-[8px] font-mono text-white/75">${info.foil ? '30TH FOIL' : 'MEGA EVO'}</div>
+          </div>
+        </div>`;
+    }
+
+    function renderPlaceholderCard(set, num) {
+      const name = getCardName(set, num);
+      const numStr = formatNum(set, num);
+      const isPikachu = set === '30C' && num >= 23 && num <= 52;
+      const isRgb = set === '30C' && num >= 159;
+      const isClassic = set === '30CC';
+
+      let style = 'background: linear-gradient(155deg, #162033 0%, #0c1220 100%);';
+      let icon = '✦';
+      let tagColor = 'text-slate-400';
+
+      if (isRgb) {
+        const rgbBg = num === 159 ? 'rgba(239,68,68,0.28)' : num === 160 ? 'rgba(34,197,94,0.28)' : 'rgba(59,130,246,0.28)';
+        style = `background: radial-gradient(circle at 50% 35%, ${rgbBg}, #0b101b 80%);`;
+        icon = '🌈'; tagColor = 'text-white';
+      } else if (isPikachu) {
+        style = 'background: linear-gradient(155deg, #2b2310 0%, #111623 100%);';
+        icon = '⚡'; tagColor = 'text-accent-gold';
+      } else if (isClassic) {
+        style = 'background: linear-gradient(155deg, #271e14 0%, #121520 100%);';
+        icon = '🏆'; tagColor = 'text-amber-300';
+      } else if (set === 'MEP30') {
+        style = 'background: linear-gradient(155deg, #241636 0%, #0f1523 100%);';
+        icon = '✨'; tagColor = 'text-purple-300';
+      }
+
+      return `
+        <div class="w-full h-full flex flex-col items-center justify-between p-3 text-center" style="${style}">
+          <div class="w-full flex items-center justify-between text-[9px] font-mono ${tagColor}">
+            <span>${set}</span>
+            <span>${numStr}</span>
+          </div>
+          <div class="my-auto space-y-1.5 px-1">
+            <div class="text-2xl leading-none">${icon}</div>
+            <div class="text-xs font-bold text-white leading-snug line-clamp-2">${esc(name)}</div>
+          </div>
+          <div class="text-[9px] font-mono text-slate-500 uppercase tracking-wider">${esc(SET_MAP[set]?.code || set)}</div>
+        </div>`;
+    }
+
+    function renderCardArtwork(set, num, isHD = false) {
+      const k = keyOf(set, num);
+      const owned = state.cards[k];
+      if (owned?.customImage) {
+        return `<img src="${owned.customImage}" alt="${esc(getCardName(set, num))}" loading="lazy" onerror="onCardImgError(this)" class="w-full h-full object-cover block" /><div class="hidden w-full h-full">${renderPlaceholderCard(set, num)}</div>`;
+      }
+      if (set === 'MEE' || set === 'MEE30') {
+        return renderEnergySVG(num);
+      }
+      const meta = SET_MAP[set];
+      if (meta?.cdn) {
+        const n3 = pad3(num);
+        const smUrl = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${meta.cdn}/${meta.cdn}_${n3}_R_EN_SM.png`;
+        const hdUrl = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${meta.cdn}/${meta.cdn}_${n3}_R_EN.png`;
+        const primary = isHD ? hdUrl : smUrl;
+        const fallback = isHD ? smUrl : '';
+        return `
+          <img src="${primary}" data-fallback="${fallback}" alt="${esc(getCardName(set, num))}" loading="lazy" onerror="onCardImgError(this)" class="w-full h-full object-cover block" />
+          <div class="hidden w-full h-full">${renderPlaceholderCard(set, num)}</div>`;
+      }
+      return renderPlaceholderCard(set, num);
+    }
+
+    window.onCardImgError = function(img) {
+      const fb = img.getAttribute('data-fallback');
+      if (fb) {
+        img.removeAttribute('data-fallback');
+        img.src = fb;
+      } else {
+        img.style.display = 'none';
+        if (img.nextElementSibling) img.nextElementSibling.classList.remove('hidden');
+      }
+    };
+
+    // =========================================================================
+    // 6. SILENT TCGDEX API SYNC
+    // =========================================================================
+    async function syncAPIs(manual = false) {
+      if (manual) showToast('Sincronizando nombres oficiales con TCGdex...', 'info');
+      const targets = [{ set: 'MEG', id: 'me01' }, { set: 'PFL', id: 'me02' }];
+      let updated = 0;
+      for (const t of targets) {
+        try {
+          const res = await fetch(`https://api.tcgdex.net/v2/en/sets/${t.id}`);
+          if (res.ok) {
+            const data = await res.json();
+            (data.cards || []).forEach(card => {
+              const n = parseInt(card.localId, 10);
+              if (!isNaN(n) && card.name) {
+                const k = keyOf(t.set, n);
+                if (!apiCache.names[k]) {
+                  apiCache.names[k] = card.name;
+                  updated++;
+                }
+              }
+            });
+          }
+        } catch (_) {}
+      }
+      if (updated > 0) { saveState(); render(); }
+      if (manual) showToast(updated > 0 ? `Sincronizados ${updated} nombres oficiales.` : 'Catálogo ya actualizado.', 'success');
+    }
+
+    // =========================================================================
+    // 7. NAVIGATION & TOP-LEVEL RENDERER
+    // =========================================================================
+    function navigate(route, opts = {}) {
+      ui.route = route;
+      if (opts.set) {
+        ui.activeSet = opts.set;
+        ui.page = 1;
+        ui.search = '';
+        ui.ownership = opts.ownership || 'all';
+        ui.extraFilter = opts.extraFilter || 'all';
+        ui.sub30c = 'all';
+      }
+      if (opts.colFilter) {
+        ui.extraFilter = opts.colFilter;
+        ui.colSet = 'ALL';
+      } else if (route === 'collection' && !opts.keepFilter) {
+        ui.extraFilter = 'all';
+        ui.colSet = 'ALL';
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function updateNavPills() {
+      const current = ui.route === 'set' ? 'sets' : ui.route;
+      ['sets', 'collection', 'boxes'].forEach(k => {
+        const dEl = document.getElementById(`nav-${k}`);
+        if (dEl) {
+          dEl.className = k === current
+            ? 'px-4 py-1.5 rounded-full text-sm font-bold bg-surface-800 text-white shadow-sm transition'
+            : 'px-4 py-1.5 rounded-full text-sm font-medium text-slate-400 hover:text-white transition';
+        }
+        const mEl = document.getElementById(`mnav-${k}`);
+        if (mEl) {
+          mEl.className = k === current
+            ? 'flex flex-col items-center justify-center gap-0.5 w-16 py-1 text-accent-gold'
+            : 'flex flex-col items-center justify-center gap-0.5 w-16 py-1 text-slate-400';
+        }
+      });
+
+      // Showcase UI adjustments
+      document.getElementById('showcase-banner').classList.toggle('hidden', !ui.showcaseMode);
+      const topScan = document.getElementById('btn-top-scan');
+      const mobScan = document.getElementById('mnav-scan');
+      if (topScan) topScan.classList.toggle('hidden', ui.showcaseMode);
+      if (mobScan) mobScan.classList.toggle('opacity-40', ui.showcaseMode);
+    }
+
+    function render() {
+      updateNavPills();
+      const main = document.getElementById('app-main');
+      if (ui.route === 'sets')            main.innerHTML = renderSetsHome();
+      else if (ui.route === 'set')        main.innerHTML = renderSetAlbum();
+      else if (ui.route === 'collection') main.innerHTML = renderMyCollection();
+      else if (ui.route === 'boxes')      main.innerHTML = renderBoxesView();
+    }
+
+    // =========================================================================
+    // 8. VISTA 1: INICIO "SETS"
+    // =========================================================================
+    function renderSetsHome() {
+      const g = getGlobalStats();
+
+      return `
+        <div class="space-y-8">
+          <section class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <button onclick="navigate('collection')" class="text-left rounded-2xl bg-surface-900 hover:bg-surface-850 border border-slate-800 hover:border-slate-700 p-4 flex items-center justify-between transition group">
+              <div>
+                <div class="text-xs font-medium text-slate-400">Tu Colección</div>
+                <div class="text-xl font-extrabold text-white mt-0.5 font-mono">${g.copies} <span class="text-sm font-semibold text-slate-400">cartas</span></div>
+                <div class="text-xs text-accent-emerald mt-0.5">${g.unique} casillas únicas</div>
+              </div>
+              <span class="text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition text-lg">→</span>
+            </button>
+
+            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-medium text-slate-400">Por abrir</div>
+                <div class="text-xl font-extrabold text-white mt-0.5 font-mono">${g.pendingPacks} <span class="text-sm font-semibold text-slate-400">sobres</span></div>
+                <div class="text-xs text-purple-300 mt-0.5">${g.pendingBoxesCount > 0 ? 'Ditto 8 + Binder 5' : 'Todo abierto ✓'}</div>
+              </div>
+              ${!ui.showcaseMode ? `
+                <button onclick="openScannerModal('batch', '30C')" class="px-3.5 py-2 rounded-xl bg-accent-gold/15 hover:bg-accent-gold/25 border border-accent-gold/40 text-accent-gold text-xs font-bold whitespace-nowrap transition">
+                  Abrir sobres
+                </button>` : ''}
+            </div>
+
+            <button onclick="navigate('collection', { colFilter: 'dupes' })" class="text-left rounded-2xl bg-surface-900 hover:bg-surface-850 border border-slate-800 hover:border-slate-700 p-4 flex items-center justify-between transition group">
+              <div>
+                <div class="text-xs font-medium text-slate-400">Repetidas (Cambio)</div>
+                <div class="text-xl font-extrabold text-white mt-0.5 font-mono">${g.extraDupes} <span class="text-sm font-semibold text-slate-400">copias</span></div>
+                <div class="text-xs text-accent-cyan mt-0.5">Listas para intercambiar</div>
+              </div>
+              <span class="text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition text-lg">→</span>
+            </button>
+          </section>
+
+          ${SET_GROUPS.map(group => `
+            <section class="space-y-3.5">
+              <h2 class="text-sm sm:text-base font-bold text-slate-200 tracking-tight">${group.title}</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${group.sets.map(s => {
+                  const st = getSetStats(s.id);
+                  const barColor = s.accent === 'purple' ? 'bg-accent-purple'
+                    : s.accent === 'gold' ? 'bg-accent-gold'
+                    : s.accent === 'cyan' ? 'bg-accent-cyan'
+                    : s.accent === 'emerald' ? 'bg-accent-emerald'
+                    : 'bg-slate-500';
+                  const badgeCls = s.accent === 'purple' ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                    : s.accent === 'gold' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                    : s.accent === 'cyan' ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    : s.accent === 'emerald' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-slate-800 text-slate-400 border-slate-700';
+
+                  return `
+                    <button onclick="navigate('set', { set: '${s.id}' })" class="text-left rounded-2xl bg-surface-900 hover:bg-surface-850 border border-slate-800/90 hover:border-slate-600 p-5 flex flex-col justify-between gap-4 transition group">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="space-y-1">
+                          <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md border text-[11px] font-mono font-bold ${badgeCls}">${s.code}</span>
+                            ${s.badge ? `<span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[10px] font-semibold">${s.badge}</span>` : ''}
+                          </div>
+                          <h3 class="text-base font-bold text-white group-hover:text-accent-gold transition pt-1">${s.name}</h3>
+                          <p class="text-xs text-slate-400">${s.subtitle}</p>
+                        </div>
+                        <span class="text-xs font-mono font-bold text-slate-300">${s.dynamic ? `${st.unique}` : `${st.pct.toFixed(1)}%`}</span>
+                      </div>
+
+                      <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-mono font-semibold text-slate-200">${s.dynamic ? `${st.unique} cartas` : `${st.unique} <span class="text-slate-500">/ ${st.total}</span>`}</span>
+                          ${st.copies > st.unique ? `<span class="text-[11px] text-slate-400">${st.copies} copias totales</span>` : `<span class="text-[11px] text-slate-500">${s.dynamic ? 'Escaneadas / Online' : (st.unique === st.total ? 'Completo ✓' : `${st.total - st.unique} faltantes`)}</span>`}
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-surface-950 overflow-hidden">
+                          <div class="h-full rounded-full ${barColor} transition-all duration-500" style="width:${s.dynamic ? (st.unique > 0 ? 100 : 0) : Math.min(100, st.pct)}%"></div>
+                        </div>
+                      </div>
+                    </button>`;
+                }).join('')}
+              </div>
+            </section>
+          `).join('')}
+        </div>`;
+    }
+
+    // =========================================================================
+    // 9. VISTA 2: ÁLBUM DE UN SET
+    // =========================================================================
+    function getFilteredSetCards(setId) {
+      const nums = getSetNumbers(setId);
+      const q = ui.search.trim().toLowerCase();
+
+      let list = nums.map(num => {
+        const k = keyOf(setId, num);
+        const owned = state.cards[k];
+        const total = cardTotal(owned);
+        return {
+          set: setId, num, key: k, owned, total,
+          name: getCardName(setId, num),
+          wished: !!state.wishlist[k]
+        };
+      });
+
+      if (setId === '30C' && ui.sub30c !== 'all') {
+        list = list.filter(item => {
+          if (ui.sub30c === 'base')     return item.num <= 128;
+          if (ui.sub30c === 'pikachus') return item.num >= 23 && item.num <= 52;
+          if (ui.sub30c === 'ir')       return item.num >= 129 && item.num <= 146;
+          if (ui.sub30c === 'sir')      return item.num >= 147 && item.num <= 158;
+          if (ui.sub30c === 'rgb')      return item.num >= 159;
+          return true;
+        });
+      }
+
+      if (ui.ownership === 'owned')   list = list.filter(i => i.total > 0);
+      if (ui.ownership === 'missing') list = list.filter(i => i.total === 0);
+
+      if (ui.extraFilter === 'hits')     list = list.filter(i => i.owned && (i.owned.hit > 0 || i.owned.promo > 0));
+      if (ui.extraFilter === 'reverse')  list = list.filter(i => i.owned && i.owned.reverse > 0);
+      if (ui.extraFilter === 'dupes')    list = list.filter(i => i.total > 1);
+      if (ui.extraFilter === 'wishlist') list = list.filter(i => i.wished);
+
+      if (q) {
+        list = list.filter(i => `${i.num} ${formatNum(i.set, i.num)} ${i.name} ${i.owned?.notes || ''} ${i.owned?.extSetName || ''}`.toLowerCase().includes(q));
+      }
+
+      if (ui.sort === 'hits') {
+        list.sort((a, b) => ((b.owned?.hit || 0) + (b.owned?.promo || 0)) - ((a.owned?.hit || 0) + (a.owned?.promo || 0)) || String(a.num).localeCompare(String(b.num), undefined, { numeric: true }));
+      } else if (ui.sort === 'dupes') {
+        list.sort((a, b) => b.total - a.total || String(a.num).localeCompare(String(b.num), undefined, { numeric: true }));
+      } else if (ui.sort === 'wishlist') {
+        list.sort((a, b) => (b.wished ? 1 : 0) - (a.wished ? 1 : 0) || String(a.num).localeCompare(String(b.num), undefined, { numeric: true }));
+      } else {
+        list.sort((a, b) => String(a.num).localeCompare(String(b.num), undefined, { numeric: true }));
+      }
+
+      return list;
+    }
+
+    function renderSetAlbum() {
+      const meta = SET_MAP[ui.activeSet];
+      const st = getSetStats(ui.activeSet);
+      const items = getFilteredSetCards(ui.activeSet);
+      const dittoOwned = cardTotal(state.cards['MEP30-106']) > 0;
+
+      const sub30cHTML = ui.activeSet === '30C' ? `
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+          ${[
+            ['all', 'Todos (161)'], ['base', 'Base #001–128'], ['pikachus', '⚡ 30 Pikachus'],
+            ['ir', 'IR #129–146'], ['sir', 'SIR #147–158'], ['rgb', '🌈 Mew RGB']
+          ].map(([id, label]) => `
+            <button onclick="ui.sub30c='${id}'; ui.page=1; render()" class="px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition ${ui.sub30c === id ? 'bg-accent-purple text-white' : 'bg-surface-900 text-slate-400 hover:text-white border border-slate-800'}">${label}</button>
+          `).join('')}
+        </div>` : '';
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <button onclick="navigate('sets')" class="px-2.5 py-1 rounded-lg bg-surface-900 hover:bg-surface-800 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white transition">← Sets</button>
+                <span class="px-2 py-0.5 rounded-md bg-surface-850 border border-slate-700 text-xs font-mono font-bold text-accent-gold">${meta.code}</span>
+                <h1 class="text-lg sm:text-xl font-extrabold text-white">${meta.name}</h1>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
+                <span class="font-mono font-semibold text-slate-200">${meta.dynamic ? `${st.unique} cartas` : `${st.unique} / ${st.total} (${st.pct.toFixed(1)}%)`}</span>
+                <span>·</span>
+                <span>${st.copies} copias totales</span>
+              </div>
+            </div>
+
+            ${ui.activeSet === 'MEP30' && !dittoOwned && !ui.showcaseMode ? `
+              <button onclick="markDittoReceived()" class="self-start sm:self-center px-3.5 py-2 rounded-xl bg-accent-gold/15 hover:bg-accent-gold/25 border border-accent-gold/40 text-accent-gold text-xs font-bold transition">
+                ✨ Marcar Ditto MEP 106 como recibida
+              </button>` : ''}
+            ${ui.activeSet === 'EXT' && !ui.showcaseMode ? `
+              <button onclick="openScannerModal('online')" class="self-start sm:self-center px-3.5 py-2 rounded-xl bg-accent-cyan/15 hover:bg-accent-cyan/25 border border-accent-cyan/40 text-accent-cyan text-xs font-bold transition">
+                🌐 Buscar carta online
+              </button>` : ''}
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+              ${!meta.dynamic ? `
+                <div class="inline-flex bg-surface-900 border border-slate-800 rounded-xl p-1 shrink-0">
+                  ${[['all', 'Todas'], ['owned', 'Las que tengo'], ['missing', 'Me faltan']].map(([val, lbl]) => `
+                    <button onclick="ui.ownership='${val}'; ui.page=1; render()" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${ui.ownership === val ? 'bg-accent-gold text-surface-950 font-bold' : 'text-slate-400 hover:text-white'}">${lbl}</button>
+                  `).join('')}
+                </div>` : ''}
+
+              <div class="flex flex-wrap items-center gap-2 flex-1 lg:justify-end">
+                <div class="relative flex-1 min-w-[160px] max-w-xs">
+                  <input type="text" value="${esc(ui.search)}" oninput="ui.search=this.value; ui.page=1; renderCardsContainerOnly()" placeholder="Buscar nombre o #..." class="w-full pl-8 pr-3 py-2 rounded-xl bg-surface-900 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-accent-gold" />
+                  <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </div>
+
+                <select onchange="ui.extraFilter=this.value; ui.page=1; render()" class="px-3 py-2 rounded-xl bg-surface-900 border border-slate-800 text-xs font-semibold text-slate-200 focus:outline-none focus:border-accent-gold">
+                  <option value="all" ${ui.extraFilter==='all'?'selected':''}>Filtro: Todos</option>
+                  <option value="hits" ${ui.extraFilter==='hits'?'selected':''}>✨ Hits &amp; Holos</option>
+                  <option value="reverse" ${ui.extraFilter==='reverse'?'selected':''}>💎 Reverse Holo</option>
+                  <option value="dupes" ${ui.extraFilter==='dupes'?'selected':''}>🔁 Repetidas</option>
+                  <option value="wishlist" ${ui.extraFilter==='wishlist'?'selected':''}>⭐ Deseadas</option>
+                </select>
+
+                <div class="inline-flex bg-surface-900 border border-slate-800 rounded-xl p-1">
+                  <button onclick="ui.view='grid'; render()" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${ui.view==='grid'?'bg-surface-800 text-white':'text-slate-400 hover:text-white'}">Cuadrícula</button>
+                  <button onclick="ui.view='binder'; ui.page=1; render()" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${ui.view==='binder'?'bg-surface-800 text-white':'text-slate-400 hover:text-white'}">Carpeta 3×3</button>
+                </div>
+              </div>
+            </div>
+            ${sub30cHTML}
+          </div>
+
+          <div id="cards-container">${renderCardsLayout(items)}</div>
+        </div>`;
+    }
+
+    function renderCardsContainerOnly() {
+      const container = document.getElementById('cards-container');
+      if (!container) return;
+      const items = ui.route === 'set' ? getFilteredSetCards(ui.activeSet) : getFilteredCollectionCards();
+      container.innerHTML = renderCardsLayout(items, ui.route === 'collection');
+    }
+
+    // =========================================================================
+    // 10. DISEÑO DE CARTA (100% ARTE LIMPIO + PIE DEBAJO)
+    // =========================================================================
+    function renderCardTile(item, showSetCode = false) {
+      const c = item.owned;
+      const isOwned = item.total > 0;
+      const numLabel = formatNum(item.set, item.num);
+      const isTradeMode = ui.route === 'collection' && ui.extraFilter === 'dupes';
+
+      const glowCls = !isOwned ? 'border-slate-800/80'
+        : c.hit > 0 ? 'border-accent-gold/60 glow-hit'
+        : c.promo > 0 ? 'border-accent-purple/60 glow-promo'
+        : c.reverse > 0 ? 'border-accent-cyan/50 glow-reverse'
+        : 'border-slate-700';
+
+      const pills = [];
+      if (isOwned) {
+        if (c.normal > 0)  pills.push(`<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">Norm${c.normal > 1 ? ' '+c.normal : ''}</span>`);
+        if (c.reverse > 0) pills.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-semibold">Rev${c.reverse > 1 ? ' '+c.reverse : ''}</span>`);
+        if (c.hit > 0)     pills.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-semibold">Hit${c.hit > 1 ? ' '+c.hit : ''}</span>`);
+        if (c.promo > 0)   pills.push(`<span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-semibold">Promo</span>`);
+      }
+
+      const numArg = typeof item.num === 'string' ? `'${esc(item.num)}'` : item.num;
+
+      return `
+        <article class="card-tile flex flex-col gap-2">
+          <div onclick="openInspector('${item.set}', ${numArg})" class="card-owned-wrap card-aspect w-full rounded-xl overflow-hidden border ${glowCls} bg-surface-900 cursor-pointer relative">
+            <div class="w-full h-full ${isOwned ? '' : 'card-missing-art'}">
+              ${renderCardArtwork(item.set, item.num, false)}
+            </div>
+          </div>
+
+          <div class="px-0.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-baseline gap-1.5 min-w-0">
+                <span class="text-[11px] font-mono text-slate-500 shrink-0">${showSetCode ? `${item.set} ` : ''}${numLabel}</span>
+                <span class="text-xs font-semibold ${isOwned ? 'text-slate-100' : 'text-slate-400'} truncate">${esc(item.name)}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${item.wished ? `<span class="text-[11px]" title="Deseada">⭐</span>` : ''}
+                ${isOwned ? `<span class="px-1.5 py-0.5 rounded-md bg-surface-800 border border-slate-700 text-[10px] font-mono font-bold text-accent-gold">×${item.total}</span>` : ''}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-1 min-h-[24px]">
+              <div class="flex flex-wrap items-center gap-1">
+                ${isTradeMode
+                  ? `<span class="px-1.5 py-0.5 rounded bg-accent-cyan/15 text-accent-cyan text-[10px] font-bold">+${item.total - 1} cambio</span>`
+                  : (pills.length ? pills.join('') : `<span class="text-[10px] text-slate-600">Faltante</span>`)}
+              </div>
+
+              ${!ui.showcaseMode ? (isOwned ? `
+                <div class="inline-flex items-center bg-surface-900 border border-slate-800 rounded-lg overflow-hidden shrink-0">
+                  <button onclick="quickStep('${item.set}', ${numArg}, -1)" class="w-6 h-6 text-xs font-bold text-slate-400 hover:text-white hover:bg-surface-800 transition">−</button>
+                  <button onclick="quickStep('${item.set}', ${numArg}, 1)" class="w-6 h-6 text-xs font-bold text-accent-gold hover:bg-surface-800 transition">+</button>
+                </div>` : `
+                <button onclick="quickStep('${item.set}', ${numArg}, 1)" class="px-2 py-1 rounded-lg bg-surface-900 hover:bg-surface-800 border border-slate-800 hover:border-slate-600 text-[10px] font-semibold text-slate-300 hover:text-white transition shrink-0">
+                  + Agregar
+                </button>`) : ''}
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function renderCardsLayout(items, showSetCode = false) {
+      if (!items.length) {
+        return `
+          <div class="rounded-2xl bg-surface-900 border border-slate-800 py-14 px-6 text-center space-y-2">
+            <div class="text-2xl">🔍</div>
+            <div class="text-sm font-semibold text-slate-200">No hay cartas en esta vista</div>
+            <p class="text-xs text-slate-500">Prueba cambiando el filtro o escanea una carta nueva.</p>
+          </div>`;
+      }
+
+      if (ui.view === 'binder' && ui.route === 'set') {
+        const perPage = 9;
+        const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+        if (ui.page > totalPages) ui.page = totalPages;
+        if (ui.page < 1) ui.page = 1;
+        const slice = items.slice((ui.page - 1) * perPage, ui.page * perPage);
+
+        return `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-900 border border-slate-800 rounded-2xl px-4 py-2.5">
+              <div class="flex items-center gap-3">
+                <span class="text-xs sm:text-sm font-bold text-slate-200">Página ${ui.page} de ${totalPages}</span>
+                <button onclick="jumpToOwnedPage()" class="px-2.5 py-1 rounded-lg bg-accent-cyan/15 hover:bg-accent-cyan/25 text-accent-cyan text-xs font-semibold transition">🎯 Ir a mis cartas</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="ui.page--; render()" ${ui.page <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-surface-950 border border-slate-800 text-xs font-semibold text-slate-200 disabled:opacity-35">◀ Anterior</button>
+                <button onclick="ui.page++; render()" ${ui.page >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-surface-950 border border-slate-800 text-xs font-semibold text-slate-200 disabled:opacity-35">Siguiente ▶</button>
+              </div>
+            </div>
+            <div class="binder-page border border-slate-800 rounded-3xl p-4 sm:p-6 max-w-4xl mx-auto">
+              <div class="grid grid-cols-3 gap-3 sm:gap-5">
+                ${slice.map(i => renderCardTile(i, showSetCode)).join('')}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
+          ${items.map(i => renderCardTile(i, showSetCode)).join('')}
+        </div>`;
+    }
+
+    function jumpToOwnedPage() {
+      const items = getFilteredSetCards(ui.activeSet);
+      const idx = items.findIndex(i => i.total > 0);
+      if (idx === -1) return showToast('Aún no tienes cartas en este set.', 'info');
+      ui.page = Math.floor(idx / 9) + 1;
+      render();
+    }
+
+    // =========================================================================
+    // 11. VISTA 3: "MIS CARTAS"
+    // =========================================================================
+    function getFilteredCollectionCards() {
+      const q = ui.search.trim().toLowerCase();
+      let list = Object.values(state.cards)
+        .filter(c => cardTotal(c) > 0)
+        .map(c => ({
+          set: c.set, num: c.num, key: keyOf(c.set, c.num),
+          owned: c, total: cardTotal(c),
+          name: getCardName(c.set, c.num),
+          wished: !!state.wishlist[keyOf(c.set, c.num)]
+        }));
+
+      if (ui.colSet !== 'ALL') {
+        if (ui.colSet === '30TH_ALL') list = list.filter(i => ['30C', '30CC', 'MEP30', 'MEE30'].includes(i.set));
+        else list = list.filter(i => i.set === ui.colSet);
+      }
+
+      if (ui.extraFilter === 'hits')     list = list.filter(i => i.owned.hit > 0 || i.owned.promo > 0);
+      if (ui.extraFilter === 'reverse')  list = list.filter(i => i.owned.reverse > 0);
+      if (ui.extraFilter === 'dupes')    list = list.filter(i => i.total > 1);
+      if (ui.extraFilter === 'wishlist') list = list.filter(i => i.wished);
+
+      if (q) {
+        list = list.filter(i => `${i.set} ${i.num} ${formatNum(i.set, i.num)} ${i.name} ${i.owned.notes || ''}`.toLowerCase().includes(q));
+      }
+
+      if (ui.sort === 'dupes') list.sort((a, b) => b.total - a.total);
+      else if (ui.sort === 'hits') list.sort((a, b) => ((b.owned.hit + b.owned.promo) - (a.owned.hit + a.owned.promo)));
+      else list.sort((a, b) => a.set.localeCompare(b.set) || String(a.num).localeCompare(String(b.num), undefined, { numeric: true }));
+
+      return list;
+    }
+
+    function renderMyCollection() {
+      const ownedAll = Object.values(state.cards).filter(c => cardTotal(c) > 0);
+      const countBy = (id) => ownedAll.filter(c => c.set === id).length;
+      const count30 = ownedAll.filter(c => ['30C', '30CC', 'MEP30', 'MEE30'].includes(c.set)).length;
+      const items = getFilteredCollectionCards();
+
+      const setChips = [
+        ['ALL', `Todos (${ownedAll.length})`],
+        ['MEG', `MEG (${countBy('MEG')})`],
+        ['PFL', `PFL (${countBy('PFL')})`],
+        ['MEP', `MEP (${countBy('MEP')})`],
+        ['MEE', `MEE (${countBy('MEE')})`],
+        ['30TH_ALL', `30th (${count30})`],
+        ['EXT', `Otros (${countBy('EXT')})`]
+      ];
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold text-white">Mis Cartas</h1>
+              <p class="text-xs text-slate-400 mt-0.5">${ownedAll.reduce((s,c)=>s+cardTotal(c),0)} cartas físicas en ${ownedAll.length} casillas únicas</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative min-w-[180px] flex-1 sm:flex-none">
+                <input type="text" value="${esc(ui.search)}" oninput="ui.search=this.value; renderCardsContainerOnly()" placeholder="Buscar en mis cartas..." class="w-full pl-8 pr-3 py-2 rounded-xl bg-surface-900 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-accent-gold" />
+                <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              </div>
+              <select onchange="ui.sort=this.value; render()" class="px-3 py-2 rounded-xl bg-surface-900 border border-slate-800 text-xs font-semibold text-slate-200">
+                <option value="num" ${ui.sort==='num'?'selected':''}>Orden: Set / #</option>
+                <option value="hits" ${ui.sort==='hits'?'selected':''}>Hits primero</option>
+                <option value="dupes" ${ui.sort==='dupes'?'selected':''}>Más repetidas</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-800/80">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              ${setChips.map(([id, lbl]) => `
+                <button onclick="ui.colSet='${id}'; render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${ui.colSet===id ? 'bg-accent-gold text-surface-950 font-bold' : 'bg-surface-900 text-slate-400 hover:text-white border border-slate-800'}">${lbl}</button>
+              `).join('')}
+            </div>
+
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              ${[
+                ['all', 'Todas'], ['hits', '✨ Hits & Holos'], ['reverse', '💎 Reverse'],
+                ['dupes', '🔁 Repetidas'], ['wishlist', '⭐ Deseadas']
+              ].map(([id, lbl]) => `
+                <button onclick="ui.extraFilter='${id}'; render()" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${ui.extraFilter===id ? 'bg-surface-800 text-white border border-slate-600' : 'text-slate-400 hover:text-white'}">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="cards-container">${renderCardsLayout(items, true)}</div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 12. VISTA 4: "CAJAS" (52,000 Ft)
+    // =========================================================================
+    function renderBoxesView() {
+      const totalFt  = state.boxes.reduce((s, b) => s + (Number(b.priceFt) || 0), 0);
+      const totalEur = (totalFt * RATE_EUR).toFixed(2).replace('.', ',');
+      const totalClp = Math.round(totalFt * RATE_CLP).toLocaleString('es-CL');
+      const opened   = state.boxes.filter(b => b.status === 'Abierto');
+      const pending  = state.boxes.filter(b => b.status !== 'Abierto');
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold text-white">Cajas &amp; Presupuesto</h1>
+              <p class="text-xs text-slate-400 mt-0.5">Conversión: 1 HUF = 0,002722 EUR · 3,032 CLP</p>
+            </div>
+            ${!ui.showcaseMode ? `<button onclick="openBoxModal()" class="px-4 py-2 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs sm:text-sm font-bold transition">+ Nueva compra</button>` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4">
+              <div class="text-xs text-slate-400">Total invertido</div>
+              <div class="text-2xl font-extrabold font-mono text-white mt-1">${totalFt.toLocaleString('es-CL')} Ft</div>
+              <div class="text-xs text-slate-400 mt-1">${totalEur} € · $${totalClp} CLP</div>
+            </div>
+            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4">
+              <div class="text-xs text-slate-400">Productos abiertos</div>
+              <div class="text-2xl font-extrabold font-mono text-accent-emerald mt-1">${opened.length}</div>
+              <div class="text-xs text-slate-400 mt-1">${opened.reduce((s,b)=>s+(Number(b.packs)||0),0)} sobres abiertos</div>
+            </div>
+            <div class="rounded-2xl bg-surface-900 border border-slate-800 p-4">
+              <div class="text-xs text-slate-400">Productos por abrir</div>
+              <div class="text-2xl font-extrabold font-mono text-purple-300 mt-1">${pending.length}</div>
+              <div class="text-xs text-slate-400 mt-1">${pending.reduce((s,b)=>s+(Number(b.packs)||0),0)} sobres pendientes</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${state.boxes.map(b => {
+              const ft = Number(b.priceFt) || 0;
+              const eur = (ft * RATE_EUR).toFixed(2).replace('.', ',');
+              const clp = Math.round(ft * RATE_CLP).toLocaleString('es-CL');
+              const isOpen = b.status === 'Abierto';
+              return `
+                <div class="rounded-2xl bg-surface-900 border border-slate-800 p-5 flex flex-col justify-between gap-4">
+                  <div class="space-y-1.5">
+                    <div class="flex items-start justify-between gap-3">
+                      <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${esc(b.name)}</h3>
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${isOpen ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-purple-500/15 text-purple-300 border border-purple-500/30'}">${isOpen ? 'Abierto ✓' : 'Por abrir'}</span>
+                    </div>
+                    <p class="text-xs text-slate-400">${esc(b.detail)}</p>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80">
+                    <div>
+                      <div class="text-sm font-mono font-bold text-accent-gold">${ft.toLocaleString('es-CL')} Ft</div>
+                      <div class="text-[11px] font-mono text-slate-500">${eur} € · $${clp} CLP</div>
+                    </div>
+                    ${!ui.showcaseMode ? `
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${!isOpen ? `<button onclick="openBoxAndAdd('${b.id}')" class="px-3 py-1.5 rounded-xl bg-accent-gold/15 hover:bg-accent-gold/25 border border-accent-gold/40 text-accent-gold text-xs font-bold transition">Abrir y registrar</button>` : ''}
+                        <button onclick="toggleBoxStatus('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-300 transition">${isOpen ? 'Por abrir' : 'Abierto'}</button>
+                        <button onclick="openBoxModal('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs text-slate-400 hover:text-white transition">✎</button>
+                        <button onclick="deleteBox('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-surface-850 hover:bg-red-950/70 border border-slate-700 text-xs text-slate-400 hover:text-red-300 transition">✕</button>
+                      </div>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    function openBoxAndAdd(id) {
+      const b = state.boxes.find(x => x.id === id);
+      if (b) { b.status = 'Abierto'; saveState(); openScannerModal('batch', b.defaultSet || '30C'); render(); }
+    }
+    function toggleBoxStatus(id) {
+      const b = state.boxes.find(x => x.id === id);
+      if (!b) return;
+      b.status = b.status === 'Abierto' ? 'Por abrir' : 'Abierto';
+      saveState(); render();
+    }
+    function openBoxModal(id = null) {
+      const b = id ? state.boxes.find(x => x.id === id) : null;
+      document.getElementById('box-modal-title').textContent = b ? 'Editar producto' : 'Nueva compra / caja';
+      document.getElementById('box-edit-id').value = b ? b.id : '';
+      document.getElementById('box-name').value = b ? b.name : '';
+      document.getElementById('box-detail').value = b ? b.detail : '';
+      document.getElementById('box-packs').value = b ? b.packs : 6;
+      document.getElementById('box-price').value = b ? b.priceFt : 12490;
+      document.getElementById('box-status').value = b ? b.status : 'Por abrir';
+      openModal('modal-box');
+    }
+    function saveBoxForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('box-edit-id').value;
+      const payload = {
+        id: id || ('b-' + Date.now()),
+        name: document.getElementById('box-name').value.trim(),
+        detail: document.getElementById('box-detail').value.trim(),
+        packs: Number(document.getElementById('box-packs').value) || 0,
+        priceFt: Number(document.getElementById('box-price').value) || 0,
+        status: document.getElementById('box-status').value,
+        defaultSet: document.getElementById('box-name').value.toLowerCase().includes('delta') ? 'DLR' : '30C'
+      };
+      if (id) {
+        const idx = state.boxes.findIndex(x => x.id === id);
+        if (idx !== -1) state.boxes[idx] = payload;
+      } else state.boxes.push(payload);
+      saveState(); closeModal('modal-box'); render(); showToast('Producto guardado.');
+    }
+    function deleteBox(id) {
+      state.boxes = state.boxes.filter(x => x.id !== id);
+      saveState(); render(); showToast('Producto eliminado.', 'info');
+    }
+
+    // =========================================================================
+    // 13. ESCÁNER IA (CÁMARA + GEMINI VISION + OCR FALLBACK + INTERNET + VOZ)
+    // =========================================================================
+    function openScannerModal(tab = 'camera', presetSet = null) {
+      if (ui.showcaseMode) return showToast('Sal del Modo Vitrina para agregar cartas.', 'info');
+      if (presetSet && SET_MAP[presetSet]) ui.addSet = presetSet;
+      else if (ui.route === 'set' && ui.activeSet !== 'EXT') ui.addSet = ui.activeSet;
+      ui.addVariant = ['30C', '30CC', 'MEE30'].includes(ui.addSet) ? 'hit' : ['MEP', 'MEP30'].includes(ui.addSet) ? 'promo' : 'normal';
+      renderAddModalControls();
+      updateAddPreview();
+      openModal('modal-scanner');
+      switchScannerTab(tab);
+    }
+
+    function closeScannerModal() {
+      stopLiveCamera();
+      closeModal('modal-scanner');
+    }
+
+    function switchScannerTab(tab) {
+      ui.scannerTab = tab;
+      if (tab !== 'camera') stopLiveCamera();
+      ['camera', 'online', 'batch'].forEach(t => {
+        const btn = document.getElementById(`stab-${t}`);
+        const pnl = document.getElementById(`spanel-${t}`);
+        btn.className = t === tab
+          ? 'py-2 rounded-lg text-xs sm:text-sm font-bold bg-accent-gold text-surface-950 transition'
+          : 'py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition';
+        pnl.classList.toggle('hidden', t !== tab);
+      });
+      if (tab === 'online') setTimeout(() => document.getElementById('online-search-input')?.focus(), 60);
+      if (tab === 'batch')  setTimeout(() => document.getElementById('add-input')?.focus(), 60);
+    }
+
+    async function startLiveCamera() {
+      try {
+        stopLiveCamera();
+        liveStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+          audio: false
+        });
+        const video = document.getElementById('cam-video');
+        video.srcObject = liveStream;
+        video.classList.remove('hidden');
+        document.getElementById('cam-preview').classList.add('hidden');
+        document.getElementById('cam-empty').classList.add('hidden');
+        document.getElementById('cam-overlay').classList.remove('hidden');
+        document.getElementById('btn-start-cam').classList.add('hidden');
+        document.getElementById('btn-capture-cam').classList.remove('hidden');
+        document.getElementById('btn-stop-cam').classList.remove('hidden');
+      } catch (err) {
+        showToast('No se pudo abrir la cámara. Usa "Subir Foto / Galería".', 'error');
+      }
+    }
+
+    function stopLiveCamera() {
+      if (liveStream) {
+        liveStream.getTracks().forEach(t => t.stop());
+        liveStream = null;
+      }
+      document.getElementById('cam-video')?.classList.add('hidden');
+      document.getElementById('cam-overlay')?.classList.add('hidden');
+      document.getElementById('btn-start-cam')?.classList.remove('hidden');
+      document.getElementById('btn-capture-cam')?.classList.add('hidden');
+      document.getElementById('btn-stop-cam')?.classList.add('hidden');
+    }
+
+    function captureLivePhoto() {
+      const video = document.getElementById('cam-video');
+      const canvas = document.getElementById('cam-canvas');
+      if (!video.videoWidth) return;
+      const maxW = 1024;
+      const scale = Math.min(1, maxW / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      stopLiveCamera();
+      showCapturedPreview(dataUrl);
+      analyzeCardImage(dataUrl);
+    }
+
+    function handleUploadedScanPhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stopLiveCamera();
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1024;
+          const scale = Math.min(1, maxW / img.width);
+          const cv = document.getElementById('cam-canvas');
+          cv.width = Math.round(img.width * scale);
+          cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+          showCapturedPreview(dataUrl);
+          analyzeCardImage(dataUrl);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    function showCapturedPreview(dataUrl) {
+      const prev = document.getElementById('cam-preview');
+      prev.src = dataUrl;
+      prev.classList.remove('hidden');
+      document.getElementById('cam-empty').classList.add('hidden');
+    }
+
+    function setScanLoading(show, text = 'Analizando con Gemini Vision...') {
+      document.getElementById('cam-loading').classList.toggle('hidden', !show);
+      document.getElementById('cam-loading-text').textContent = text;
+    }
+
+    async function analyzeCardImage(dataUrl) {
+      setScanLoading(true, 'Identificando cartas con Gemini Vision IA...');
+      const base64 = dataUrl.split(',')[1];
+      let detected = [];
+
+      // 1. Try Gemini Vision AI (gemini-3-flash-preview)
+      try {
+        const apiKey = cfg.geminiKey || '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              {
+                text: `Identify ALL Pokémon TCG cards visible in this image. For each card return its English name, setCode (e.g. MEG, PFL, MEP, MEE, 30C, 30CC, SV01, etc. if visible), cardNumber (integer or string like 064, 104, 008), and variant ("normal", "reverse", "hit", or "promo" — note: white set box with black letters means "reverse", ex/V/SIR/IR/Holo Rare means "hit").`
+              },
+              { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  setCode: { type: 'STRING' },
+                  cardNumber: { type: 'STRING' },
+                  variant: { type: 'STRING' }
+                },
+                required: ['name']
+              }
+            }
+          }
+        };
+
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (txt) detected = JSON.parse(txt);
+        }
+      } catch (_) {}
+
+      // 2. Fallback: Free Tesseract.js OCR corner scanner
+      if (!detected.length) {
+        setScanLoading(true, 'Usando respaldo OCR gratis (leyendo código de esquina)...');
+        try {
+          if (!window.Tesseract) {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+              s.onload = resolve; s.onerror = reject;
+              document.head.appendChild(s);
+            });
+          }
+          const ocr = await Tesseract.recognize(dataUrl, 'eng');
+          const text = (ocr?.data?.text || '').toUpperCase();
+          const match = text.match(/(MEG|PFL|MEP|MEE|30C|DLR)\s*[A-Z]{0,2}\s*(\d{1,3})/);
+          if (match) {
+            detected.push({ name: `${match[1]} #${match[2]}`, setCode: match[1], cardNumber: match[2], variant: 'normal' });
+          } else {
+            const numMatch = text.match(/(\d{1,3})\s*\/\s*(\d{2,3})/);
+            if (numMatch) {
+              detected.push({ name: `Carta #${numMatch[1]}`, setCode: 'MEG', cardNumber: numMatch[1], variant: 'normal' });
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!detected.length) {
+        setScanLoading(false);
+        document.getElementById('scan-results').innerHTML = `
+          <div class="rounded-2xl bg-surface-950 border border-slate-800 p-4 text-center space-y-2">
+            <div class="text-sm font-bold text-slate-200">No se detectó ninguna carta clara</div>
+            <p class="text-xs text-slate-400">Acércate un poco más con buena luz, o búscala directo en la pestaña <strong>🌐 Internet + Voz</strong>.</p>
+          </div>`;
+        return;
+      }
+
+      // 3. Real-time enrichment via Limitless CDN / TCGdex / Pokémon TCG API v2
+      setScanLoading(true, `Buscando arte oficial y precio de ${detected.length} carta(s)...`);
+      lastScannedItems = [];
+      for (const item of detected) {
+        const enriched = await enrichScannedCard(item);
+        lastScannedItems.push(enriched);
+      }
+
+      setScanLoading(false);
+      renderScanResults();
+    }
+
+    async function enrichScannedCard(raw) {
+      const code = (raw.setCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const numInt = parseInt(String(raw.cardNumber || '').replace(/[^0-9]/g, ''), 10);
+      const variant = ['normal', 'reverse', 'hit', 'promo'].includes((raw.variant || '').toLowerCase()) ? raw.variant.toLowerCase() : 'normal';
+
+      // Match against our native sets first
+      if (SET_MAP[code] && !SET_MAP[code].dynamic && !isNaN(numInt)) {
+        const meta = SET_MAP[code];
+        const k = keyOf(code, numInt);
+        const imgUrl = meta.cdn
+          ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${meta.cdn}/${meta.cdn}_${pad3(numInt)}_R_EN_SM.png`
+          : '';
+        return {
+          set: code, num: numInt,
+          name: raw.name || getCardName(code, numInt),
+          variant,
+          image: imgUrl,
+          rarity: getCardRarity(code, numInt),
+          price: KNOWN_CARDS[k]?.est || '',
+          setName: meta.name
+        };
+      }
+
+      // Otherwise search real-time on Pokémon TCG API v2 / TCGdex
+      let apiCard = null;
+      try {
+        const q = encodeURIComponent(`name:"${raw.name}"`);
+        const res = await fetch(`https://api.pokemontcg.io/v2/cards?q=${q}&pageSize=1`);
+        if (res.ok) {
+          const j = await res.json();
+          if (j.data?.[0]) {
+            const c = j.data[0];
+            const mkt = c.tcgplayer?.prices ? Object.values(c.tcgplayer.prices)[0]?.market : null;
+            apiCard = {
+              set: 'EXT',
+              num: `${(c.set?.id || 'EXT').toUpperCase()}-${c.number || '1'}`,
+              name: c.name,
+              variant,
+              image: c.images?.small || c.images?.large || '',
+              rarity: c.rarity || 'Card',
+              price: mkt ? `~$${mkt.toFixed(2)} USD` : '',
+              setName: c.set?.name || 'Otros Sets'
+            };
+          }
+        }
+      } catch (_) {}
+
+      if (!apiCard) {
+        try {
+          const res = await fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(raw.name)}`);
+          if (res.ok) {
+            const arr = await res.json();
+            const found = arr.find(x => x.image) || arr[0];
+            if (found) {
+              apiCard = {
+                set: 'EXT',
+                num: found.id || `EXT-${Date.now()}`,
+                name: found.name,
+                variant,
+                image: found.image ? `${found.image}/high.webp` : '',
+                rarity: 'TCGdex Card',
+                price: '',
+                setName: found.id?.split('-')[0]?.toUpperCase() || 'Otros Sets'
+              };
+            }
+          }
+        } catch (_) {}
+      }
+
+      return apiCard || {
+        set: 'EXT',
+        num: `${code || 'CARD'}-${numInt || Date.now().toString().slice(-4)}`,
+        name: raw.name || 'Carta escaneada',
+        variant,
+        image: '',
+        rarity: 'Escaneada',
+        price: '',
+        setName: code || 'Otros Sets'
+      };
+    }
+
+    function renderScanResults() {
+      const box = document.getElementById('scan-results');
+      if (!lastScannedItems.length) { box.innerHTML = ''; return; }
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-300">Detectadas (${lastScannedItems.length})</span>
+          ${lastScannedItems.length > 1 ? `<button onclick="addAllScanned()" class="px-3 py-1 rounded-lg bg-accent-emerald text-surface-950 text-xs font-bold">+ Agregar todas</button>` : ''}
+        </div>
+        ${lastScannedItems.map((item, idx) => {
+          const existing = state.cards[keyOf(item.set, item.num)];
+          const ownedCount = cardTotal(existing);
+          return `
+            <div class="rounded-2xl bg-surface-950 border border-slate-800 p-3 flex items-center gap-3">
+              <div class="w-14 card-aspect rounded-lg overflow-hidden bg-surface-900 border border-slate-700 shrink-0">
+                ${item.image ? `<img src="${item.image}" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-lg">🃏</div>`}
+              </div>
+              <div class="flex-1 min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-bold text-white truncate">${esc(item.name)}</span>
+                  ${ownedCount > 0
+                    ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-bold">🔄 YA TIENES (×${ownedCount})</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">✨ NUEVA</span>`}
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono truncate">${esc(item.setName)} · ${item.set} ${formatNum(item.set, item.num)}${item.price ? ` · <span class="text-accent-gold">${esc(item.price)}</span>` : ''}</div>
+              </div>
+              <button onclick="addScannedItem(${idx})" class="px-3 py-2 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs font-bold shrink-0 transition">
+                + Agregar
+              </button>
+            </div>`;
+        }).join('')}`;
+    }
+
+    function addScannedItem(idx) {
+      const item = lastScannedItems[idx];
+      if (!item) return;
+      const c = ensureCard(item.set, item.num);
+      c[item.variant] = (c[item.variant] || 0) + 1;
+      if (item.name && !c.name) c.name = item.name;
+      if (item.set === 'EXT') {
+        if (item.image) c.customImage = item.image;
+        if (item.setName) c.extSetName = item.setName;
+        if (item.rarity) c.extRarity = item.rarity;
+        if (item.price) c.extPrice = item.price;
+      }
+      saveState(); render(); renderScanResults();
+      showToast(`¡${item.name} agregada a tu colección!`);
+    }
+
+    function addAllScanned() {
+      lastScannedItems.forEach((_, idx) => addScannedItem(idx));
+    }
+
+    // ===== TAB B: ONLINE REAL-TIME SEARCH + SPANISH VOICE =====
+    let onlineSearchResults = [];
+
+    async function searchOnlineCards() {
+      const q = document.getElementById('online-search-input').value.trim();
+      if (!q) return;
+      const box = document.getElementById('online-results');
+      box.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">Buscando "${esc(q)}" en tiempo real...</div>`;
+      onlineSearchResults = [];
+
+      // Query Pokémon TCG API v2 first (includes market prices + HD images)
+      try {
+        const res = await fetch(`https://api.pokemontcg.io/v2/cards?q=name:"*${encodeURIComponent(q)}*"&pageSize=12`);
+        if (res.ok) {
+          const j = await res.json();
+          onlineSearchResults = (j.data || []).map(c => {
+            const mkt = c.tcgplayer?.prices ? Object.values(c.tcgplayer.prices)[0]?.market : null;
+            return {
+              set: 'EXT',
+              num: `${(c.set?.id || 'EXT').toUpperCase()}-${c.number || '1'}`,
+              name: c.name,
+              image: c.images?.small || c.images?.large || '',
+              rarity: c.rarity || 'Card',
+              price: mkt ? `~$${mkt.toFixed(2)} USD` : '',
+              setName: c.set?.name || 'Pokémon TCG'
+            };
+          });
+        }
+      } catch (_) {}
+
+      // Fallback to TCGdex if empty
+      if (!onlineSearchResults.length) {
+        try {
+          const res = await fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(q)}`);
+          if (res.ok) {
+            const arr = await res.json();
+            onlineSearchResults = arr.slice(0, 12).map(c => ({
+              set: 'EXT',
+              num: c.id,
+              name: c.name,
+              image: c.image ? `${c.image}/low.webp` : '',
+              rarity: 'TCGdex',
+              price: '',
+              setName: c.id?.split('-')[0]?.toUpperCase() || 'TCGdex'
+            }));
+          }
+        } catch (_) {}
+      }
+
+      renderOnlineResults();
+    }
+
+    function renderOnlineResults() {
+      const box = document.getElementById('online-results');
+      if (!onlineSearchResults.length) {
+        box.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">No se encontraron cartas. Prueba con el nombre en inglés (ej: <strong>Charizard</strong>, <strong>Pikachu</strong>).</div>`;
+        return;
+      }
+      box.innerHTML = onlineSearchResults.map((item, idx) => {
+        const ownedCount = cardTotal(state.cards[keyOf(item.set, item.num)]);
+        return `
+          <div class="rounded-2xl bg-surface-950 border border-slate-800 p-3 flex items-center gap-3">
+            <div class="w-12 card-aspect rounded-lg overflow-hidden bg-surface-900 border border-slate-700 shrink-0">
+              ${item.image ? `<img src="${item.image}" loading="lazy" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center">🃏</div>`}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-bold text-white truncate">${esc(item.name)}</span>
+                ${ownedCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">×${ownedCount}</span>` : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">NUEVA</span>`}
+              </div>
+              <div class="text-[11px] text-slate-400 truncate">${esc(item.setName)} · ${esc(item.rarity)}${item.price ? ` · <span class="text-accent-gold font-mono">${esc(item.price)}</span>` : ''}</div>
+            </div>
+            <button onclick="addOnlineItem(${idx})" class="px-3 py-2 rounded-xl bg-accent-gold hover:bg-amber-400 text-surface-950 text-xs font-bold shrink-0 transition">+ Agregar</button>
+          </div>`;
+      }).join('');
+    }
+
+    function addOnlineItem(idx) {
+      const item = onlineSearchResults[idx];
+      if (!item) return;
+      const c = ensureCard(item.set, item.num);
+      c.normal = (c.normal || 0) + 1;
+      c.name = item.name;
+      c.customImage = item.image;
+      c.extSetName = item.setName;
+      c.extRarity = item.rarity;
+      c.extPrice = item.price;
+      saveState(); render(); renderOnlineResults();
+      showToast(`¡${item.name} agregada a Otros Sets (EXT)!`);
+    }
+
+    function startVoiceSearch() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return showToast('Tu navegador no soporta dictado por voz.', 'error');
+      const rec = new SR();
+      rec.lang = 'es-ES';
+      rec.interimResults = false;
+      const status = document.getElementById('voice-status');
+      const btn = document.getElementById('btn-voice-search');
+      status.textContent = '🎙️ Escuchando... di el nombre de la carta (ej: "Charizard", "Meganium")';
+      btn.classList.add('border-accent-gold', 'bg-accent-gold/20');
+      rec.onresult = (ev) => {
+        const transcript = ev.results[0][0].transcript;
+        document.getElementById('online-search-input').value = transcript;
+        status.textContent = `Escuché: "${transcript}" — buscando...`;
+        searchOnlineCards();
+      };
+      rec.onerror = () => { status.textContent = 'No se pudo escuchar. Intenta de nuevo.'; };
+      rec.onend = () => { btn.classList.remove('border-accent-gold', 'bg-accent-gold/20'); };
+      rec.start();
+    }
+
+    // ===== TAB C: BATCH / 30TH =====
+    function renderAddModalControls() {
+      const setOptions = [
+        ['30C', '30th Celebration'], ['30CC', 'Classic Collection'], ['MEP30', 'Promos 30th'], ['MEE30', 'Energías 30th'],
+        ['MEG', 'Mega Evolution'], ['PFL', 'Phantasmal Flames'], ['MEP', 'Promos MEG'], ['MEE', 'Energías'], ['DLR', 'Delta Reign']
+      ];
+      document.getElementById('add-set-pills').innerHTML = setOptions.map(([id, lbl]) => `
+        <button type="button" onclick="ui.addSet='${id}'; renderAddModalControls(); updateAddPreview();" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${ui.addSet===id ? 'bg-accent-gold text-surface-950 border-accent-gold font-bold' : 'bg-surface-950 text-slate-300 border-slate-800 hover:border-slate-600'}">${lbl}</button>
+      `).join('');
+
+      const varOptions = [['normal', 'Normal'], ['reverse', 'Reverse Holo'], ['hit', 'Holo / Hit'], ['promo', 'Promo']];
+      document.getElementById('add-variant-pills').innerHTML = varOptions.map(([id, lbl]) => `
+        <button type="button" onclick="ui.addVariant='${id}'; renderAddModalControls(); updateAddPreview();" class="py-2 rounded-xl text-xs font-semibold border transition ${ui.addVariant===id ? 'bg-surface-800 text-white border-accent-gold' : 'bg-surface-950 text-slate-400 border-slate-800 hover:text-white'}">${lbl}</button>
+      `).join('');
+
+      document.getElementById('add-30th-shortcuts').classList.toggle('hidden', !['30C', '30CC', 'MEP30', 'MEE30'].includes(ui.addSet));
+    }
+
+    function parseBatchInput(raw) {
+      const tokens = raw.split(/[\s,;]+/).map(t => t.trim().toUpperCase()).filter(Boolean);
+      const parsed = [];
+      tokens.forEach(tok => {
+        if (['30C', '30CC', 'MEP30', 'MEE30'].includes(ui.addSet)) {
+          if (['R', 'G', 'B'].includes(tok)) { parsed.push({ set: '30C', num: tok === 'R' ? 159 : tok === 'G' ? 160 : 161, variant: 'hit' }); return; }
+          const em = tok.match(/^E(\d{1,2})$/);
+          if (em && +em[1] >= 9 && +em[1] <= 16) { parsed.push({ set: 'MEE30', num: +em[1], variant: 'hit' }); return; }
+          const cm = tok.match(/^CC(\d{1,2})$/);
+          if (cm && +cm[1] >= 1 && +cm[1] <= 30) { parsed.push({ set: '30CC', num: +cm[1], variant: 'hit' }); return; }
+        }
+        const m = tok.match(/^#?(\d{1,3})([RHP])?$/);
+        if (!m) return;
+        const num = parseInt(m[1], 10);
+        if (isNaN(num) || num < 1) return;
+        let variant = ui.addVariant;
+        if (m[2] === 'R') variant = 'reverse';
+        if (m[2] === 'H') variant = 'hit';
+        if (m[2] === 'P') variant = 'promo';
+        parsed.push({ set: ui.addSet, num, variant });
+      });
+      return parsed;
+    }
+
+    function updateAddPreview() {
+      const list = parseBatchInput(document.getElementById('add-input').value);
+      const prev = document.getElementById('add-preview');
+      const btn = document.getElementById('btn-confirm-add');
+      if (!list.length) {
+        prev.innerHTML = 'Escribe uno o más números para ver la vista previa.';
+        btn.disabled = true;
+        return;
+      }
+      btn.disabled = false;
+      const sample = list.slice(0, 8).map(x => `<span class="px-1.5 py-0.5 rounded bg-surface-800 text-slate-200 font-mono">${x.set} ${formatNum(x.set, x.num)}</span>`).join(' ');
+      prev.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-accent-emerald font-bold">Se agregarán ${list.length}:</span> ${sample}${list.length > 8 ? ` <span class="text-slate-500">+${list.length - 8}</span>` : ''}</div>`;
+    }
+
+    function confirmBatchAdd() {
+      const list = parseBatchInput(document.getElementById('add-input').value);
+      if (!list.length) return;
+      lastUndoSnapshot = JSON.stringify(state.cards);
+      list.forEach(item => {
+        const c = ensureCard(item.set, item.num);
+        c[item.variant] = (c[item.variant] || 0) + 1;
+      });
+      saveState(); closeScannerModal(); render();
+      showToast(`¡${list.length} carta(s) agregada(s)!`, 'success', true);
+    }
+
+    function undoLastBatch() {
+      if (!lastUndoSnapshot) return;
+      state.cards = JSON.parse(lastUndoSnapshot);
+      lastUndoSnapshot = null;
+      saveState(); render(); showToast('Último ingreso deshecho.', 'info');
+    }
+
+    function quickAddDittoFromModal() {
+      markDittoReceived();
+      closeScannerModal();
+    }
+
+    // =========================================================================
+    // 14. INSPECTOR HOLOGRÁFICO 3D (MOUSE + TOUCH)
+    // =========================================================================
+    function ensureCard(set, num) {
+      const k = keyOf(set, num);
+      if (!state.cards[k]) state.cards[k] = mkCard(set, num, {});
+      return state.cards[k];
+    }
+
+    function quickStep(set, num, delta) {
+      if (ui.showcaseMode) return;
+      const k = keyOf(set, num);
+      const c = ensureCard(set, num);
+      if (delta > 0) {
+        if (set === '30C' || set === '30CC' || set === 'MEE30') c.hit = (c.hit || 0) + 1;
+        else if (set === 'MEP' || set === 'MEP30') c.promo = (c.promo || 0) + 1;
+        else c.normal = (c.normal || 0) + 1;
+      } else {
+        if (c.normal > 0) c.normal--;
+        else if (c.reverse > 0) c.reverse--;
+        else if (c.hit > 0) c.hit--;
+        else if (c.promo > 0) c.promo--;
+        if (cardTotal(c) === 0 && !c.notes && !c.customImage) delete state.cards[k];
+      }
+      saveState(); render();
+    }
+
+    function markDittoReceived() {
+      const c = ensureCard('MEP30', 106);
+      if (c.promo === 0) c.promo = 1;
+      c.name = 'Ditto (Premium Collection)';
+      saveState(); render();
+      showToast('¡Ditto Promo MEP 106 agregada a tu colección!');
+    }
+
+    function openInspector(set, num) {
+      const k = keyOf(set, num);
+      const c = state.cards[k] || mkCard(set, num, {});
+      const total = cardTotal(c);
+      const name = getCardName(set, num);
+      const rarity = getCardRarity(set, num);
+      const est = c.extPrice || KNOWN_CARDS[k]?.est || '';
+      const wished = !!state.wishlist[k];
+      const setMeta = SET_MAP[set];
+      const numArg = typeof num === 'string' ? `'${esc(num)}'` : num;
+
+      document.getElementById('inspector-title').textContent = `${setMeta.code} ${formatNum(set, num)} · ${c.extSetName || setMeta.name}`;
+
+      const variants = [
+        ['normal',  'Normal',       'text-slate-200'],
+        ['reverse', 'Reverse Holo', 'text-sky-300'],
+        ['hit',     'Holo / Hit',   'text-amber-300'],
+        ['promo',   'Promo',        'text-purple-300']
+      ];
+
+      document.getElementById('inspector-body').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          <div class="md:col-span-5 flex flex-col items-center gap-3 holo-stage">
+            <div onmousemove="tilt3D(this, event)" onmouseleave="resetTilt3D(this)" ontouchstart="this.classList.add('touching')" ontouchmove="tilt3DTouch(this, event)" ontouchend="this.classList.remove('touching'); resetTilt3D(this)" class="holo-3d card-aspect w-56 sm:w-64 rounded-2xl overflow-hidden border border-slate-700 bg-surface-950 shadow-2xl">
+              ${renderCardArtwork(set, num, true)}
+            </div>
+            ${!ui.showcaseMode ? `
+              <div class="flex items-center gap-2 w-full max-w-[256px]">
+                <label class="flex-1 text-center py-2 px-3 rounded-xl bg-surface-850 hover:bg-surface-800 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer transition">
+                  📷 Foto propia
+                  <input type="file" accept="image/*" onchange="uploadCardPhoto(event, '${set}', ${numArg})" class="hidden" />
+                </label>
+                ${c.customImage ? `<button onclick="removeCardPhoto('${set}', ${numArg})" class="py-2 px-3 rounded-xl bg-red-950/60 hover:bg-red-900/70 border border-red-800/60 text-xs font-semibold text-red-300 transition">Quitar</button>` : ''}
+              </div>` : ''}
+          </div>
+
+          <div class="md:col-span-7 space-y-5">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-mono text-slate-400">${esc(rarity)}${est ? ` · <span class="text-accent-emerald font-semibold">${esc(est)}</span>` : ''}</span>
+                ${!ui.showcaseMode ? `
+                  <button onclick="toggleWishlistInInspector('${set}', ${numArg})" class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition ${wished ? 'bg-amber-500/15 border-amber-500/40 text-accent-gold' : 'bg-surface-850 border-slate-700 text-slate-400 hover:text-white'}">
+                    ${wished ? '⭐ Deseada' : '☆ Marcar Deseada'}
+                  </button>` : ''}
+              </div>
+              <input type="text" value="${esc(name)}" ${ui.showcaseMode ? 'readonly' : ''} onchange="updateCardMeta('${set}', ${numArg}, 'name', this.value)" class="w-full bg-transparent border-b border-slate-800 focus:border-accent-gold text-xl font-extrabold text-white focus:outline-none pb-1" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              ${variants.map(([vk, vlabel, vcls]) => `
+                <div class="rounded-xl bg-surface-950 border border-slate-800 p-3 flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-semibold ${vcls}">${vlabel}</div>
+                    <div class="text-base font-mono font-bold text-white mt-0.5">${c[vk] || 0}</div>
+                  </div>
+                  ${!ui.showcaseMode ? `
+                    <div class="flex items-center gap-1.5">
+                      <button onclick="stepVariant('${set}', ${numArg}, '${vk}', -1)" class="w-7 h-7 rounded-lg bg-surface-850 hover:bg-surface-800 text-slate-300 font-bold">−</button>
+                      <button onclick="stepVariant('${set}', ${numArg}, '${vk}', 1)" class="w-7 h-7 rounded-lg bg-accent-gold/15 hover:bg-accent-gold/25 text-accent-gold font-bold">+</button>
+                    </div>` : ''}
+                </div>`).join('')}
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1.5">Notas personales</label>
+              <input type="text" value="${esc(c.notes || '')}" ${ui.showcaseMode ? 'readonly' : ''} onchange="updateCardMeta('${set}', ${numArg}, 'notes', this.value)" placeholder="Ej: Guardada en Toploader, Cambiar con Marcelo..." class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-accent-gold" />
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+              <span class="text-slate-400">Total en colección: <strong class="text-white font-mono">${total}</strong></span>
+              ${total > 0 && !ui.showcaseMode ? `<button onclick="clearCardSlot('${set}', ${numArg})" class="text-red-400 hover:text-red-300 font-semibold">Quitar de colección</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+
+      openModal('modal-inspector');
+    }
+
+    function applyTilt(el, clientX, clientY) {
+      const r = el.getBoundingClientRect();
+      const x = Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100));
+      const y = Math.max(0, Math.min(100, ((clientY - r.top) / r.height) * 100));
+      el.style.setProperty('--mx', `${x}%`);
+      el.style.setProperty('--my', `${y}%`);
+      el.style.transform = `rotateX(${((50 - y) / 50) * 12}deg) rotateY(${((x - 50) / 50) * 12}deg) scale(1.02)`;
+    }
+    function tilt3D(el, e) { applyTilt(el, e.clientX, e.clientY); }
+    function tilt3DTouch(el, e) { if (e.touches?.[0]) applyTilt(el, e.touches[0].clientX, e.touches[0].clientY); }
+    function resetTilt3D(el) { el.style.transform = 'rotateX(0deg) rotateY(0deg) scale(1)'; }
+
+    function stepVariant(set, num, vk, delta) {
+      const c = ensureCard(set, num);
+      c[vk] = Math.max(0, (c[vk] || 0) + delta);
+      if (cardTotal(c) === 0 && !c.notes && !c.customImage) delete state.cards[keyOf(set, num)];
+      saveState(); render(); openInspector(set, num);
+    }
+    function updateCardMeta(set, num, field, value) {
+      const c = ensureCard(set, num);
+      c[field] = value.trim();
+      saveState(); render();
+    }
+    function toggleWishlistInInspector(set, num) {
+      const k = keyOf(set, num);
+      if (state.wishlist[k]) delete state.wishlist[k];
+      else state.wishlist[k] = true;
+      saveState(); render(); openInspector(set, num);
+    }
+    function clearCardSlot(set, num) {
+      delete state.cards[keyOf(set, num)];
+      saveState(); closeModal('modal-inspector'); render();
+      showToast('Carta quitada de tu colección.', 'info');
+    }
+    function uploadCardPhoto(e, set, num) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 460;
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
+          const cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          const c = ensureCard(set, num);
+          c.customImage = cv.toDataURL('image/jpeg', 0.82);
+          saveState(); render(); openInspector(set, num);
+          showToast('Foto guardada.');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+    function removeCardPhoto(set, num) {
+      const c = state.cards[keyOf(set, num)];
+      if (c) { c.customImage = ''; saveState(); render(); openInspector(set, num); }
+    }
+
+    // =========================================================================
+    // 15. MODO VITRINA (SHAREABLE URL) & SYNC CODE / CLOUD
+    // =========================================================================
+    function encodeCompactState() {
+      const compact = {};
+      Object.values(state.cards).forEach(c => {
+        if (cardTotal(c) > 0) {
+          compact[keyOf(c.set, c.num)] = [c.normal, c.reverse, c.hit, c.promo, c.name || ''];
+        }
+      });
+      const json = JSON.stringify({ c: compact, w: Object.keys(state.wishlist) });
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodeCompactState(b64) {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(b64.trim()))));
+        const cards = {};
+        Object.entries(parsed.c || {}).forEach(([k, arr]) => {
+          const dash = k.indexOf('-');
+          const set = k.slice(0, dash);
+          const rawNum = k.slice(dash + 1);
+          const num = set === 'EXT' ? rawNum : Number(rawNum);
+          cards[k] = mkCard(set, num, { normal: arr[0], reverse: arr[1], hit: arr[2], promo: arr[3] }, arr[4] || '');
+        });
+        const wishlist = {};
+        (parsed.w || []).forEach(k => { wishlist[k] = true; });
+        return { cards, wishlist };
+      } catch { return null; }
+    }
+
+    function openShowcaseModal() {
+      const base = window.location.href.split('#')[0];
+      const url = `${base}#vitrina=${encodeCompactState()}`;
+      document.getElementById('showcase-url-input').value = url;
+      document.getElementById('btn-toggle-showcase').textContent = ui.showcaseMode ? 'Desactivar' : 'Activar';
+      openModal('modal-showcase');
+    }
+
+    function toggleLocalShowcase() {
+      ui.showcaseMode = !ui.showcaseMode;
+      closeModal('modal-showcase');
+      render();
+      showToast(ui.showcaseMode ? 'Modo Vitrina activado (solo lectura).' : 'Modo edición restaurado.', 'info');
+    }
+
+    function exitShowcaseMode() {
+      if (ui.showcaseFromUrl) {
+        window.location.hash = '';
+        ui.showcaseFromUrl = false;
+        ui.showcaseMode = false;
+        loadState();
+      } else {
+        ui.showcaseMode = false;
+      }
+      render();
+      showToast('Saliste del Modo Vitrina.');
+    }
+
+    function copyToClipboard(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(successMsg); }
+      catch { showToast('No se pudo copiar automáticamente.', 'error'); }
+      document.body.removeChild(ta);
+    }
+
+    function copyShowcaseUrl() {
+      copyToClipboard(document.getElementById('showcase-url-input').value, '¡Enlace de Vitrina copiado!');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
+      document.getElementById('cfg-jsonbin-id').value = cfg.jsonbinId || '';
+      document.getElementById('cfg-jsonbin-key').value = cfg.jsonbinKey || '';
+      openModal('modal-settings');
+    }
+
+    function saveGeminiKey() {
+      cfg.geminiKey = document.getElementById('cfg-gemini-key').value.trim();
+      saveCfg();
+      showToast('API Key de Gemini guardada.');
+    }
+
+    function saveCloudConfig() {
+      cfg.jsonbinId = document.getElementById('cfg-jsonbin-id').value.trim();
+      cfg.jsonbinKey = document.getElementById('cfg-jsonbin-key').value.trim();
+      saveCfg();
+      showToast('Claves de nube guardadas.');
+    }
+
+    async function pushToCloud() {
+      saveCloudConfig();
+      if (!cfg.jsonbinId || !cfg.jsonbinKey) return showToast('Ingresa tu Bin ID y X-Master-Key.', 'error');
+      try {
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.jsonbinId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.jsonbinKey },
+          body: JSON.stringify(state)
+        });
+        if (res.ok) showToast('¡Colección subida a la nube!');
+        else throw new Error();
+      } catch { showToast('Error al subir a JSONBin. Revisa tus claves.', 'error'); }
+    }
+
+    async function pullFromCloud() {
+      saveCloudConfig();
+      if (!cfg.jsonbinId || !cfg.jsonbinKey) return showToast('Ingresa tu Bin ID y X-Master-Key.', 'error');
+      try {
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.jsonbinId}/latest`, {
+          headers: { 'X-Master-Key': cfg.jsonbinKey }
+        });
+        if (res.ok) {
+          const j = await res.json();
+          if (j.record?.cards) {
+            state = j.record;
+            saveState(); render();
+            showToast('¡Colección sincronizada desde la nube!');
+          }
+        } else throw new Error();
+      } catch { showToast('Error al bajar de JSONBin.', 'error'); }
+    }
+
+    function copySyncCode() {
+      copyToClipboard(encodeCompactState(), '¡Código Sync copiado! Pégalo en tu otro dispositivo.');
+    }
+
+    function applySyncCode() {
+      const code = document.getElementById('sync-paste-input').value.trim();
+      const decoded = decodeCompactState(code);
+      if (!decoded) return showToast('Código Sync inválido.', 'error');
+      state.cards = decoded.cards;
+      state.wishlist = decoded.wishlist;
+      saveState(); closeModal('modal-settings'); render();
+      showToast('¡Colección sincronizada con éxito!');
+    }
+
+    // =========================================================================
+    // 16. EXPORTS, IMPORT, RESTORE & UTILITIES
+    // =========================================================================
+    function exportTXT() {
+      const owned = Object.values(state.cards).filter(c => cardTotal(c) > 0);
+      let out = `POKÉDEX TCG — INVENTARIO (${owned.reduce((s,c)=>s+cardTotal(c),0)} cartas · ${owned.length} únicas)\n`;
+      out += `================================================================\n\n`;
+      ALL_SETS.forEach(s => {
+        const list = owned.filter(c => c.set === s.id).sort((a,b) => String(a.num).localeCompare(String(b.num), undefined, { numeric: true }));
+        if (!list.length) return;
+        out += `--- ${s.name.toUpperCase()} (${s.code}: ${list.reduce((sum,c)=>sum+cardTotal(c),0)} cartas) ---\n`;
+        list.forEach(c => {
+          const v = [c.normal?`Norm:${c.normal}`:'', c.reverse?`Rev:${c.reverse}`:'', c.hit?`Hit:${c.hit}`:'', c.promo?`Promo:${c.promo}`:''].filter(Boolean).join(', ');
+          out += `[X] ${s.code} ${formatNum(s.id, c.num)} | ${getCardName(s.id, c.num)} | ×${cardTotal(c)} (${v})\n`;
+        });
+        out += `\n`;
+      });
+      downloadBlob(out, 'Pokedex_TCG_Inventario.txt', 'text/plain;charset=utf-8');
+      showToast('Archivo .TXT descargado.');
+    }
+
+    function exportCSV() {
+      const headers = ['Set','Numero','Nombre','Total','Normal','Reverse','Hit_Holo','Promo','Notas'];
+      const rows = Object.values(state.cards)
+        .filter(c => cardTotal(c) > 0)
+        .sort((a,b) => a.set.localeCompare(b.set) || String(a.num).localeCompare(String(b.num), undefined, { numeric: true }))
+        .map(c => [c.set, formatNum(c.set, c.num), getCardName(c.set, c.num), cardTotal(c), c.normal, c.reverse, c.hit, c.promo, c.notes]
+          .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      downloadBlob('\uFEFF' + [headers.join(','), ...rows].join('\n'), 'Pokedex_TCG_Inventario.csv', 'text/csv;charset=utf-8;');
+      showToast('Archivo .CSV descargado.');
+    }
+
+    function exportJSON() {
+      downloadBlob(JSON.stringify({ state, apiCache }, null, 2), 'Pokedex_TCG_Respaldo_v80.json', 'application/json');
+      showToast('Respaldo .JSON descargado.');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data.state?.cards) {
+            state = data.state;
+            if (data.apiCache) apiCache = data.apiCache;
+            saveState(); closeModal('modal-settings'); render();
+            showToast('Respaldo importado con éxito.');
+          } else throw new Error();
+        } catch { showToast('Archivo JSON inválido.', 'error'); }
+      };
+      r.readAsText(file);
+      e.target.value = '';
+    }
+
+    function restoreBase() {
+      state.cards = buildInitialCards();
+      state.boxes = JSON.parse(JSON.stringify(INITIAL_BOXES));
+      saveState(); closeModal('modal-restore'); render();
+      showToast('Colección base 59/59 restaurada.', 'info');
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = filename;
+      a.click();
+    }
+
+    function openModal(id)  { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        stopLiveCamera();
+        ['modal-scanner', 'modal-showcase', 'modal-settings', 'modal-inspector', 'modal-box', 'modal-restore'].forEach(closeModal);
+      }
+    });
+
+    function showToast(msg, type = 'success', withUndo = false) {
+      const box = document.getElementById('toast-container');
+      const cls = type === 'error' ? 'bg-red-950/95 border-red-700/60 text-red-200'
+        : type === 'info' ? 'bg-surface-850/95 border-slate-700 text-slate-200'
+        : 'bg-emerald-950/95 border-emerald-700/60 text-emerald-200';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md flex items-center gap-3 transition-opacity duration-300 ${cls}`;
+      el.innerHTML = `<span>${esc(msg)}</span>${withUndo ? `<button onclick="undoLastBatch(); this.parentElement.remove();" class="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Deshacer</button>` : ''}`;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, withUndo ? 5000 : 2800);
+    }
+
+    // Dynamic PWA Manifest so it's installable on mobile & desktop
+    function injectPWAManifest() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#090d16"/><circle cx="96" cy="96" r="64" stroke="#f5c542" stroke-width="10" fill="#0f1623"/><path d="M32 96h128" stroke="#f5c542" stroke-width="10"/><path d="M37 91A60 60 0 0 1 155 91H37Z" fill="#ef4444"/><circle cx="96" cy="96" r="18" fill="#0f1623" stroke="#f5c542" stroke-width="10"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: 'Pokédex TCG — Master Set',
+          short_name: 'Pokédex TCG',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#090d16',
+          theme_color: '#090d16',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+        document.head.appendChild(link);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 17. INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      injectPWAManifest();
+      loadState();
+      render();
+      syncAPIs(false);
+    });
+  </script>
+</body>
+</html>
