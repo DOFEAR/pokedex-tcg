@@ -12,26 +12,32 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./styles.css?v=91" />
+  <link rel="stylesheet" href="./styles.css?v=93" />
 </head>
 <body class="pb-24 selection:bg-[#c9a24b]/30 selection:text-white">
 
   <!-- ======================================================================
-       HEADER SUPERIOR COMPACTO
+       HEADER SUPERIOR COMPACTO (CON BOTÓN RETORNO)
        ====================================================================== -->
   <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0a0d12]/90 backdrop-blur-xl">
     <div class="max-w-6xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <!-- Marca + Estado Nube -->
-      <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Botón Retorno + Marca + Estado Nube -->
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="btn-header-back" type="button" title="Volver a la pantalla anterior"
+          class="hidden h-9 px-2.5 rounded-xl bg-[#161c28] hover:bg-[#1e2636] border border-[#c9a24b]/45 text-[#e0bc68] text-xs font-bold flex items-center gap-1 shrink-0 transition active:scale-95">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd"/></svg>
+          <span>Retorno</span>
+        </button>
+
         <div id="brand-logo-slot" class="w-9 h-9 rounded-xl bg-[#141a26] border border-[#c9a24b]/35 flex items-center justify-center shrink-0"></div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-100 truncate">Pokédex TCG</h1>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/25">v91</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/25 shrink-0">v93</span>
           </div>
           <button id="cloud-status-pill" type="button" class="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-200 transition">
             <span id="cloud-dot" class="cloud-dot local"></span>
-            <span id="cloud-status-text" class="truncate max-w-[140px] sm:max-w-[220px]">Solo local</span>
+            <span id="cloud-status-text" class="truncate max-w-[120px] sm:max-w-[220px]">Solo local</span>
           </button>
         </div>
       </div>
@@ -69,7 +75,7 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button id="btn-toggle-binder" type="button"
+          <button id="btn-toggle-binder" type="button" title="Álbum libre de 9 bolsillos por página"
             class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700/80 bg-[#141a26] text-slate-300 hover:text-white transition">
             Carpeta 3×3
           </button>
@@ -130,7 +136,7 @@
 
       <!-- Hint sutil de interacción -->
       <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
-        <span>1 toque: ficha y precios · Mantén apretado: carta en HD</span>
+        <span id="cards-interaction-hint">1 toque: ficha y precios · Mantén apretado: carta en HD</span>
         <span id="active-set-subtitle" class="font-mono text-slate-400 truncate max-w-[45%]"></span>
       </div>
 
@@ -139,15 +145,27 @@
 
       <!-- Modo Carpeta Libre 3x3 -->
       <div id="binder-view-container" class="hidden space-y-3">
-        <div class="panel rounded-2xl p-3 flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2">
-            <button id="btn-binder-prev" type="button" class="px-3 py-1.5 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">←</button>
-            <span id="binder-page-label" class="text-xs font-mono font-bold text-[#e0bc68]">Página 1 / 1</span>
-            <button id="btn-binder-next" type="button" class="px-3 py-1.5 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">→</button>
+        <div class="panel rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="text-xs font-bold text-slate-100">Mi Carpeta Libre (9 bolsillos)</div>
+              <div class="text-[11px] text-slate-400">Toca cualquier espacio <span class="text-[#e0bc68] font-bold">+</span> para colocar una carta · Mantén apretado para verla en HD</div>
+            </div>
+            <button id="btn-binder-autofill" type="button"
+              class="px-3 py-1.5 rounded-xl bg-[#4f9d7a]/15 border border-[#4f9d7a]/40 text-[#7cd4aa] text-xs font-semibold hover:bg-[#4f9d7a]/25 transition">
+              Auto-llenar Top
+            </button>
           </div>
-          <div class="flex items-center gap-2">
-            <button id="btn-binder-add-page" type="button" class="px-3 py-1.5 rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-semibold">+ Página</button>
-            <button id="btn-binder-del-page" type="button" class="px-3 py-1.5 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-xs font-semibold">Borrar pág.</button>
+          <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-800/80">
+            <div class="flex items-center gap-2">
+              <button id="btn-binder-prev" type="button" class="px-3 py-1.5 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">←</button>
+              <span id="binder-page-label" class="text-xs font-mono font-bold text-[#e0bc68]">Página 1 / 1</span>
+              <button id="btn-binder-next" type="button" class="px-3 py-1.5 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">→</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-binder-add-page" type="button" class="px-3 py-1.5 rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-semibold">+ Página</button>
+              <button id="btn-binder-del-page" type="button" class="px-3 py-1.5 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-xs font-semibold">Borrar pág.</button>
+            </div>
           </div>
         </div>
         <div id="binder-page-grid" class="binder-page rounded-2xl p-3 border border-slate-800 grid grid-cols-3 gap-2.5"></div>
@@ -656,13 +674,31 @@
     </form>
   </div>
 
+  <!-- ======================================================================
+       MODAL 6: SELECTOR DE CARTA PARA CARPETA 3×3
+       ====================================================================== -->
+  <div id="modal-binder-picker" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 p-4 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="binder-picker-title" class="text-base font-extrabold text-white">Elegir carta para el espacio</h3>
+          <p class="text-[11px] text-slate-400">Toca cualquiera de tus cartas para colocarla en este bolsillo</p>
+        </div>
+        <button id="btn-close-binder-picker" type="button" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <input id="binder-picker-search" type="search" placeholder="Buscar carta tuya por nombre o set..."
+        class="w-full h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#c9a24b] shrink-0" />
+      <div id="binder-picker-grid" class="grid grid-cols-3 gap-2 overflow-y-auto pr-0.5 pb-2"></div>
+    </div>
+  </div>
+
   <!-- Toast flotante -->
   <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[95] hidden px-4 py-2 rounded-full bg-[#161c28] border border-[#c9a24b]/50 text-xs font-semibold text-slate-100 shadow-2xl"></div>
 
-  <!-- Scripts Modulares con versión v=91 para actualización automática sin caché vieja -->
-  <script src="./data.js?v=91"></script>
-  <script src="./cloud.js?v=91"></script>
-  <script src="./engines.js?v=91"></script>
-  <script src="./app.js?v=91"></script>
+  <!-- Scripts Modulares con versión v=92 para actualización automática sin caché vieja -->
+  <script src="./data.js?v=93"></script>
+  <script src="./cloud.js?v=93"></script>
+  <script src="./engines.js?v=93"></script>
+  <script src="./app.js?v=93"></script>
 </body>
 </html>
