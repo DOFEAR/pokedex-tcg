@@ -1,0 +1,330 @@
+/* ==========================================================================
+   POKÉDEX TCG — BÓVEDA COLECCIONISTA v91 (Obsidian Slate & Burnished Brass)
+   ========================================================================== */
+:root {
+  --bg-deep: #0a0d12;
+  --bg-base: #111620;
+  --bg-card: #171d2a;
+  --bg-elev: #1e2636;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text-main: #eef2f7;
+  --text-muted: #93a1b5;
+  --text-dim: #64748b;
+  --brass: #c9a24b;
+  --brass-bright: #e0bc68;
+  --brass-soft: rgba(201, 162, 75, 0.15);
+  --sage: #4f9d7a;
+  --sage-soft: rgba(79, 157, 122, 0.16);
+  --steel: #5b8fb9;
+  --steel-soft: rgba(91, 143, 185, 0.16);
+  --plum: #9d7bc4;
+  --plum-soft: rgba(157, 123, 196, 0.16);
+  --danger: #d96b6b;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--bg-deep);
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 500px at 15% -10%, rgba(91, 143, 185, 0.08), transparent 60%),
+    radial-gradient(700px 420px at 88% 0%, rgba(201, 162, 75, 0.07), transparent 55%),
+    var(--bg-deep);
+  color: var(--text-main);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* Scrollbars limpias */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: var(--bg-deep); }
+::-webkit-scrollbar-thumb { background: #263144; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #374661; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Superficies */
+.panel {
+  background: linear-gradient(180deg, rgba(25, 32, 46, 0.92) 0%, rgba(17, 22, 32, 0.96) 100%);
+  border: 1px solid var(--border-subtle);
+}
+
+.panel-hero {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(201, 162, 75, 0.14), transparent 45%),
+    radial-gradient(circle at 88% 82%, rgba(91, 143, 185, 0.12), transparent 45%),
+    linear-gradient(155deg, #161c28 0%, #0f141e 100%);
+  border: 1px solid rgba(201, 162, 75, 0.28);
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.72);
+}
+
+/* Barra de filtros desplegable al deslizar */
+.filter-drawer {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, max-height 0.26s ease;
+  will-change: transform, opacity;
+}
+.filter-drawer.drawer-hidden {
+  opacity: 0;
+  pointer-events: none;
+  max-height: 0;
+  overflow: hidden;
+  transform: translateY(-10px);
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-color: transparent !important;
+}
+
+/* Grillas dinámicas 2x2 · 3x3 · 4x4 */
+.cards-grid {
+  display: grid;
+  width: 100%;
+}
+.cards-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.cards-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.cards-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (min-width: 768px) {
+  .cards-grid.cols-2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
+  .cards-grid.cols-3 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.95rem; }
+  .cards-grid.cols-4 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+}
+
+/* Proporción oficial de carta 63:88 + protección Long-Press en Android */
+.card-aspect {
+  aspect-ratio: 63 / 88;
+}
+
+.card-press-zone {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.card-press-zone img {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Brillo táctil suave al pasar el dedo o cursor */
+.card-press-zone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(224, 188, 104, 0.16) 28%,
+    rgba(91, 143, 185, 0.12) 56%,
+    transparent 82%
+  );
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.card-press-zone:hover::after,
+.card-press-zone.touch-glow::after {
+  opacity: 1;
+}
+.card-press-zone:hover,
+.card-press-zone.touch-glow {
+  transform: translateY(-2px);
+}
+.card-press-zone.pressing {
+  transform: scale(0.96);
+}
+
+/* Cartas faltantes en gris claro vs tuyas a color */
+.card-missing-art {
+  filter: grayscale(100%) brightness(0.74) contrast(0.9);
+  opacity: 0.44;
+  transition: filter 0.24s ease, opacity 0.24s ease;
+}
+.card-tile:hover .card-missing-art {
+  filter: grayscale(20%) brightness(0.95);
+  opacity: 0.88;
+}
+
+/* Bordes sutiles según rareza/variante */
+.glow-hit {
+  border-color: rgba(201, 162, 75, 0.62) !important;
+  box-shadow: 0 0 0 1px rgba(201, 162, 75, 0.22), 0 10px 24px -10px rgba(201, 162, 75, 0.34);
+}
+.glow-promo {
+  border-color: rgba(157, 123, 196, 0.6) !important;
+  box-shadow: 0 0 0 1px rgba(157, 123, 196, 0.22), 0 10px 24px -10px rgba(157, 123, 196, 0.32);
+}
+.glow-reverse {
+  border-color: rgba(91, 143, 185, 0.56) !important;
+  box-shadow: 0 0 0 1px rgba(91, 143, 185, 0.2), 0 10px 22px -10px rgba(91, 143, 185, 0.28);
+}
+
+/* Modo compacto automático cuando el usuario elige 4x4 */
+.cols-4 .card-meta-sub,
+.cols-4 .card-pills-row {
+  display: none;
+}
+.cols-4 .card-name-txt {
+  font-size: 10px;
+}
+
+/* Overlay de Vista Ampliada HD (Long-Press) */
+#hd-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  background: rgba(6, 9, 14, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#hd-preview-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+.hd-preview-card {
+  width: min(86vw, 390px);
+  max-height: 76vh;
+  aspect-ratio: 63 / 88;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1.5px solid rgba(224, 188, 104, 0.45);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 36px rgba(201, 162, 75, 0.16);
+  transform: scale(0.92);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  background: #0d121b;
+}
+#hd-preview-overlay.active .hd-preview-card {
+  transform: scale(1);
+}
+
+/* Inspector 3D Holográfico */
+.holo-stage { perspective: 1100px; }
+.holo-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.14s ease-out;
+  will-change: transform;
+  touch-action: none;
+}
+.holo-3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(224, 188, 104, 0.22) 26%,
+    rgba(91, 143, 185, 0.18) 54%,
+    rgba(157, 123, 196, 0.14) 76%,
+    transparent 92%
+  );
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.holo-3d:hover::after,
+.holo-3d.touching::after { opacity: 1; }
+
+/* Carpeta 3x3 */
+.binder-page {
+  background:
+    radial-gradient(circle at 14% 16%, rgba(201, 162, 75, 0.05), transparent 46%),
+    radial-gradient(circle at 86% 84%, rgba(91, 143, 185, 0.05), transparent 46%),
+    linear-gradient(160deg, #0b0f17 0%, #131926 100%);
+  box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.82), 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+
+/* Menú de ordenamiento moderno (Popover) */
+.sort-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 45;
+  width: 205px;
+  background: #141a26;
+  border: 1px solid rgba(201, 162, 75, 0.28);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
+  animation: popIn 0.14s ease-out;
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Acordeón de colecciones en Bóveda */
+.accordion-chevron {
+  transition: transform 0.22s ease;
+}
+.accordion-collapsed .accordion-chevron {
+  transform: rotate(-90deg);
+}
+
+/* Láser del escáner */
+@keyframes scanline {
+  0%   { transform: translateY(0%); opacity: 0.25; }
+  50%  { opacity: 0.92; }
+  100% { transform: translateY(100%); opacity: 0.25; }
+}
+.scan-laser { animation: scanline 2.2s ease-in-out infinite; }
+
+/* Indicador de Nube en Vivo */
+.cloud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.cloud-dot.live { background: #4f9d7a; box-shadow: 0 0 8px rgba(79, 157, 122, 0.85); }
+.cloud-dot.syncing { background: #e0bc68; animation: pulseDot 1s infinite; }
+.cloud-dot.local { background: #64748b; }
+.cloud-dot.error { background: #d96b6b; }
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
