@@ -1,184 +1,374 @@
 /* ==========================================================================
-   CLOUD.JS — Centro de Datos en Vivo (Firebase Realtime DB) + Respaldo .TXT
+   CLOUD.JS — OMNIDEX v94 (Firebase Auth Google + Multi-Bóveda Segura + .TXT)
    ========================================================================== */
 window.TCG_CLOUD = (() => {
-  const DEVICE_ID_KEY = 'pokedex_tcg_device_id';
+  const ADMIN_EMAIL = 'aedocartesm@gmail.com';
+  const DEFAULT_ACCOUNTS = [
+    { email: 'aedocartesm@gmail.com', label: 'Mi Bóveda (Matías)' },
+    { email: 'marceleppes@gmail.com', label: 'Bóveda de Marcelo' }
+  ];
+
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyBGz7G9nJT4TSLmFj6rpAkIeU8Faf9uLsk',
+    authDomain: 'pokedex-tcg-5c401.firebaseapp.com',
+    databaseURL: 'https://pokedex-tcg-5c401-default-rtdb.europe-west1.firebasedatabase.app',
+    projectId: 'pokedex-tcg-5c401',
+    storageBucket: 'pokedex-tcg-5c401.firebasestorage.app',
+    messagingSenderId: '211363442856',
+    appId: '1:211363442856:web:ed18b46f8198bee850129d',
+    measurementId: 'G-FP2YYT60Z8'
+  };
+
+  const DEVICE_ID_KEY = 'omnidex_device_id';
   let deviceId = localStorage.getItem(DEVICE_ID_KEY);
   if (!deviceId) {
     deviceId = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     localStorage.setItem(DEVICE_ID_KEY, deviceId);
   }
 
+  let sdkLoaded = false;
   let fbApp = null;
-  let fbRef = null;
+  let fbAuth = null;
+  let fbDb = null;
+  let activeVaultRef = null;
+  let activeVaultKey = null;
+  let activeVaultOwnerEmail = null;
+  let activeVaultLabel = '';
+  let currentUser = null;
   let pushTimer = null;
   let status = 'local'; // 'local' | 'syncing' | 'live' | 'error'
   let lastRemoteTs = 0;
-  let onRemoteUpdateCb = null;
+
   let onStatusChangeCb = null;
-  let sdkLoaded = false;
+  let onAuthChangeCb = null;
+  let onRemoteUpdateCb = null;
+  let getLocalStateCb = null;
 
   function setStatus(next, label = '') {
     status = next;
     if (typeof onStatusChangeCb === 'function') onStatusChangeCb(next, label);
   }
 
-  function sanitizeVaultId(raw) {
-    return String(raw || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '-')
-      .replace(/-+/g, '-')
-      .slice(0, 48);
+  function normalizeEmail(raw) {
+    return String(raw || '').trim().toLowerCase();
   }
 
-  function parseFirebaseUrl(raw) {
-    const txt = String(raw || '').trim();
-    if (!txt) return '';
-    const match = txt.match(/https:\/\/[a-zA-Z0-9-]+\.(?:[a-z0-9-]+\.)?(?:firebaseio\.com|firebasedatabase\.app)/i);
-    return match ? match[0].replace(/\/$/, '') : '';
+  function emailToVaultKey(email) {
+    return normalizeEmail(email).replace(/[^a-z0-9]/g, '_');
+  }
+
+  function isAdminEmail(email) {
+    return normalizeEmail(email) === ADMIN_EMAIL;
   }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${src}"]`);
+      if (existing) return resolve();
       const s = document.createElement('script');
       s.src = src;
       s.async = true;
       s.onload = resolve;
-      s.onerror = reject;
+      s.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
       document.head.appendChild(s);
     });
   }
 
   async function ensureFirebaseSDK() {
-    if (sdkLoaded && window.firebase?.database) return true;
+    if (sdkLoaded && window.firebase?.auth && window.firebase?.database) return true;
     await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+    await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
     await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');
     sdkLoaded = true;
     return true;
   }
 
-  function disconnect() {
-    if (fbRef) {
-      try { fbRef.off(); } catch (_) {}
-      fbRef = null;
-    }
-    setStatus('local', 'Solo en este dispositivo');
-  }
-
-  async function connect(rawUrl, rawVaultId, getLocalState, onRemoteUpdate, onStatusChange) {
-    onRemoteUpdateCb = onRemoteUpdate;
+  async function initAuth(onAuthChange, onStatusChange) {
+    onAuthChangeCb = onAuthChange;
     onStatusChangeCb = onStatusChange;
 
-    const dbUrl = parseFirebaseUrl(rawUrl);
-    const vaultId = sanitizeVaultId(rawVaultId);
-
-    if (!dbUrl || !vaultId) {
-      disconnect();
-      return false;
-    }
-
     try {
-      setStatus('syncing', 'Conectando a tu nube...');
+      setStatus('syncing', 'Iniciando Firebase...');
       await ensureFirebaseSDK();
 
-      if (fbApp && fbApp.options?.databaseURL !== dbUrl) {
-        try { await fbApp.delete(); } catch (_) {}
-        fbApp = null;
+      const existing = window.firebase.apps.find(a => a.name === 'omnidexApp');
+      fbApp = existing || window.firebase.initializeApp(FIREBASE_CONFIG, 'omnidexApp');
+      fbAuth = window.firebase.auth(fbApp);
+      fbDb = window.firebase.database(fbApp);
+
+      try {
+        await fbAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+      } catch (_) {}
+
+      // Captura resultado si volvió desde signInWithRedirect en móvil
+      try {
+        await fbAuth.getRedirectResult();
+      } catch (redirErr) {
+        console.warn('Auth redirect notice:', redirErr?.message);
       }
-      if (!fbApp) {
-        const existing = window.firebase.apps.find(a => a.name === 'pokedexVault');
-        fbApp = existing || window.firebase.initializeApp({ databaseURL: dbUrl }, 'pokedexVault');
-      }
 
-      if (fbRef) fbRef.off();
-      const db = window.firebase.database(fbApp);
-      fbRef = db.ref(`vaults/${vaultId}`);
-
-      fbRef.on('value', (snap) => {
-        const remote = snap.val();
-        const local = getLocalState();
-
-        if (!remote || !remote.payload) {
-          pushNow(local);
-          setStatus('live', 'En vivo · Bóveda inicializada');
-          return;
+      fbAuth.onAuthStateChanged((user) => {
+        currentUser = user || null;
+        if (!currentUser) {
+          disconnectVault();
+          setStatus('local', 'Sesión cerrada');
         }
-
-        const remoteTs = Number(remote.updatedAt) || 0;
-        const localTs = Number(local.updatedAt) || 0;
-
-        if (remote.deviceId === deviceId) {
-          lastRemoteTs = remoteTs;
-          setStatus('live', 'Sincronizado en vivo');
-          return;
+        if (typeof onAuthChangeCb === 'function') {
+          onAuthChangeCb(currentUser, currentUser ? isAdminEmail(currentUser.email) : false);
         }
-
-        if (remoteTs > localTs && remoteTs !== lastRemoteTs) {
-          lastRemoteTs = remoteTs;
-          if (typeof onRemoteUpdateCb === 'function') {
-            onRemoteUpdateCb(remote.payload, remoteTs);
-          }
-          setStatus('live', 'Actualizado desde otro dispositivo');
-        } else {
-          setStatus('live', 'Sincronizado en vivo');
-        }
-      }, (err) => {
-        console.warn('Firebase sync error:', err);
-        setStatus('error', 'Sin permiso o URL inválida');
       });
 
       return true;
     } catch (err) {
-      console.warn('Cloud init failed:', err);
-      setStatus('error', 'No se pudo conectar a Firebase');
+      console.error('Firebase init failed:', err);
+      setStatus('error', 'Error al cargar Firebase');
+      if (typeof onAuthChangeCb === 'function') onAuthChangeCb(null, false, err);
       return false;
     }
   }
 
-  function stripHeavyData(stateObj) {
-    return JSON.parse(JSON.stringify(stateObj));
+  async function signInWithGoogle() {
+    await ensureFirebaseSDK();
+    if (!fbAuth) throw new Error('Firebase Auth no está inicializado.');
+    const provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    try {
+      await fbAuth.signInWithPopup(provider);
+      return true;
+    } catch (err) {
+      const code = err?.code || '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        await fbAuth.signInWithRedirect(provider);
+        return true;
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        throw new Error('Inicio de sesión cancelado.');
+      }
+      if (code === 'auth/unauthorized-domain') {
+        throw new Error('Dominio no autorizado en Firebase Authentication (agrega dofear.github.io).');
+      }
+      throw new Error(err?.message || 'No se pudo iniciar sesión con Google.');
+    }
+  }
+
+  async function signOut() {
+    disconnectVault();
+    if (fbAuth) {
+      await fbAuth.signOut();
+    }
+  }
+
+  // =========================================================================
+  // DIRECTORIO DE BÓVEDAS (SOLO ADMIN)
+  // =========================================================================
+  async function loadAdminDirectory() {
+    const defaults = DEFAULT_ACCOUNTS.map(a => ({
+      vaultKey: emailToVaultKey(a.email),
+      ownerEmail: normalizeEmail(a.email),
+      label: a.label
+    }));
+
+    if (!fbDb || !currentUser || !isAdminEmail(currentUser.email)) {
+      return defaults;
+    }
+
+    try {
+      const dirRef = fbDb.ref('omnidex_directory');
+      const snap = await dirRef.once('value');
+      const remoteDir = snap.val() || {};
+      const merged = { ...remoteDir };
+      let changed = false;
+
+      defaults.forEach(d => {
+        if (!merged[d.vaultKey]) {
+          merged[d.vaultKey] = {
+            ownerEmail: d.ownerEmail,
+            label: d.label,
+            createdAt: Date.now()
+          };
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        await dirRef.set(merged);
+      }
+
+      return Object.entries(merged).map(([vaultKey, v]) => ({
+        vaultKey,
+        ownerEmail: normalizeEmail(v.ownerEmail),
+        label: v.label || v.ownerEmail
+      })).sort((a, b) => {
+        if (a.ownerEmail === ADMIN_EMAIL) return -1;
+        if (b.ownerEmail === ADMIN_EMAIL) return 1;
+        return a.label.localeCompare(b.label);
+      });
+    } catch (err) {
+      console.warn('Directory read warning:', err?.message);
+      return defaults;
+    }
+  }
+
+  async function createFriendVault(rawEmail, rawLabel, emptyStateObj) {
+    if (!fbDb || !currentUser || !isAdminEmail(currentUser.email)) {
+      throw new Error('Solo el administrador puede crear bóvedas nuevas.');
+    }
+    const email = normalizeEmail(rawEmail);
+    if (!email || !email.includes('@')) {
+      throw new Error('Ingresa un correo Gmail válido.');
+    }
+    const label = String(rawLabel || '').trim() || `Bóveda de ${email.split('@')[0]}`;
+    const vaultKey = emailToVaultKey(email);
+    const ts = Date.now();
+
+    // 1. Registrar en el directorio del admin
+    await fbDb.ref(`omnidex_directory/${vaultKey}`).set({
+      ownerEmail: email,
+      label,
+      createdAt: ts
+    });
+
+    // 2. Inicializar la bóveda con ownerEmail para que las reglas de Firebase autoricen a ese Gmail
+    const vRef = fbDb.ref(`omnidex_vaults/${vaultKey}`);
+    const existing = (await vRef.once('value')).val();
+    if (!existing || !existing.payload) {
+      await vRef.set({
+        ownerEmail: email,
+        label,
+        updatedAt: ts,
+        deviceId,
+        version: 'v94',
+        payload: JSON.parse(JSON.stringify(emptyStateObj))
+      });
+    } else if (!existing.ownerEmail) {
+      await vRef.child('ownerEmail').set(email);
+    }
+
+    return { vaultKey, ownerEmail: email, label };
+  }
+
+  // =========================================================================
+  // SUSCRIPCIÓN EN VIVO A UNA BÓVEDA ESPECÍFICA
+  // =========================================================================
+  function disconnectVault() {
+    clearTimeout(pushTimer);
+    if (activeVaultRef) {
+      try { activeVaultRef.off(); } catch (_) {}
+      activeVaultRef = null;
+    }
+    activeVaultKey = null;
+    activeVaultOwnerEmail = null;
+    activeVaultLabel = '';
+  }
+
+  function connectVault(vaultInfo, getLocalState, onRemoteUpdate) {
+    disconnectVault();
+    if (!fbDb || !currentUser || !vaultInfo?.vaultKey) return false;
+
+    getLocalStateCb = getLocalState;
+    onRemoteUpdateCb = onRemoteUpdate;
+    activeVaultKey = vaultInfo.vaultKey;
+    activeVaultOwnerEmail = normalizeEmail(vaultInfo.ownerEmail);
+    activeVaultLabel = vaultInfo.label || activeVaultOwnerEmail;
+    lastRemoteTs = 0;
+
+    setStatus('syncing', `Cargando ${activeVaultLabel}...`);
+    activeVaultRef = fbDb.ref(`omnidex_vaults/${activeVaultKey}`);
+
+    activeVaultRef.on('value', (snap) => {
+      const remote = snap.val();
+      const local = typeof getLocalStateCb === 'function' ? getLocalStateCb() : null;
+
+      if (!remote || !remote.payload) {
+        // Primera inicialización de esta bóveda en la nube
+        if (local) {
+          pushNow(local);
+        }
+        setStatus('live', 'En vivo · Bóveda lista');
+        return;
+      }
+
+      const remoteTs = Number(remote.updatedAt) || 0;
+      if (remote.deviceId === deviceId && remoteTs === lastRemoteTs) {
+        setStatus('live', 'Sincronizado en vivo');
+        return;
+      }
+
+      if (remoteTs !== lastRemoteTs) {
+        lastRemoteTs = remoteTs;
+        if (typeof onRemoteUpdateCb === 'function') {
+          onRemoteUpdateCb(remote.payload, remoteTs, activeVaultKey);
+        }
+      }
+      setStatus('live', 'Sincronizado en vivo');
+    }, (err) => {
+      console.warn('Vault permission/sync error:', err?.message);
+      const isPerm = /permission_denied|permission denied/i.test(err?.message || '');
+      setStatus('error', isPerm ? 'Cuenta aún sin bóveda autorizada' : 'Error de sincronización');
+    });
+
+    return true;
   }
 
   async function pushNow(stateObj) {
-    if (!fbRef) return false;
+    if (!activeVaultRef || !activeVaultOwnerEmail) return false;
     try {
       setStatus('syncing', 'Guardando en la nube...');
       const ts = Date.now();
       stateObj.updatedAt = ts;
       lastRemoteTs = ts;
-      await fbRef.set({
+      await activeVaultRef.set({
+        ownerEmail: activeVaultOwnerEmail,
+        label: activeVaultLabel,
         updatedAt: ts,
         deviceId,
-        version: 'v91',
-        payload: stripHeavyData(stateObj)
+        version: 'v94',
+        payload: JSON.parse(JSON.stringify(stateObj))
       });
       setStatus('live', 'Sincronizado en vivo');
       return true;
     } catch (err) {
-      console.warn('Push failed:', err);
-      setStatus('error', 'Error al guardar en la nube');
+      console.warn('Push failed:', err?.message);
+      setStatus('error', 'Sin permiso para guardar');
       return false;
     }
   }
 
   function schedulePush(stateObj) {
-    if (!fbRef) return;
+    if (!activeVaultRef) return;
     clearTimeout(pushTimer);
     setStatus('syncing', 'Sincronizando...');
     pushTimer = setTimeout(() => pushNow(stateObj), 650);
   }
 
   async function forcePull() {
-    if (!fbRef) return null;
+    if (!activeVaultRef) return null;
     try {
       setStatus('syncing', 'Descargando de la nube...');
-      const snap = await fbRef.once('value');
+      const snap = await activeVaultRef.once('value');
       const remote = snap.val();
       setStatus('live', 'Sincronizado en vivo');
       return remote?.payload || null;
     } catch {
       setStatus('error', 'Error al descargar');
+      return null;
+    }
+  }
+
+  // Importar bóveda antigua (v91-v93 en /vaults/<clave>) solo para Admin si la necesita
+  async function pullLegacyVault(rawLegacyId) {
+    if (!fbDb || !currentUser || !isAdminEmail(currentUser.email)) return null;
+    const cleanId = String(rawLegacyId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+    if (!cleanId) return null;
+    try {
+      const snap = await fbDb.ref(`vaults/${cleanId}`).once('value');
+      const val = snap.val();
+      return val?.payload || null;
+    } catch {
       return null;
     }
   }
@@ -191,7 +381,8 @@ window.TCG_CLOUD = (() => {
     const totalCopies = owned.reduce((s, c) => s + helpers.cardTotal(c), 0);
     const dateStr = new Date().toLocaleString('es-CL');
 
-    let out = `POKÉDEX TCG — BÓVEDA COLECCIONISTA (RESPALDO INTELIGENTE)\n`;
+    let out = `OMNIDEX — BÓVEDA COLECCIONISTA TCG (RESPALDO INTELIGENTE)\n`;
+    out += `Bóveda: ${activeVaultLabel || 'Local'} (${activeVaultOwnerEmail || 'sin cuenta'})\n`;
     out += `Fecha: ${dateStr}\n`;
     out += `Resumen: ${totalCopies} cartas físicas · ${owned.length} casillas únicas · Valor est.: $${helpers.totalUsd.toFixed(2)} USD\n`;
     out += `====================================================================\n\n`;
@@ -247,13 +438,23 @@ window.TCG_CLOUD = (() => {
   }
 
   return {
-    connect,
-    disconnect,
+    ADMIN_EMAIL,
+    initAuth,
+    signInWithGoogle,
+    signOut,
+    loadAdminDirectory,
+    createFriendVault,
+    connectVault,
+    disconnectVault,
     pushNow,
     schedulePush,
     forcePull,
-    parseFirebaseUrl,
-    sanitizeVaultId,
+    pullLegacyVault,
+    emailToVaultKey,
+    normalizeEmail,
+    isAdminEmail,
+    getUser: () => currentUser,
+    getActiveVaultKey: () => activeVaultKey,
     getStatus: () => status,
     buildSmartTXT,
     parseSmartTXT

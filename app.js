@@ -1,19 +1,32 @@
 /* ==========================================================================
-   APP.JS — Lógica Principal Pokédex TCG v93 (Bóveda Coleccionista)
+   APP.JS — OMNIDEX v94 (Multi-Bóveda Segura con Google Auth + PWA Auto-Update)
    ========================================================================== */
 (() => {
   const DATA = window.TCG_DATA;
   const CLOUD = window.TCG_CLOUD;
   const ENG = window.TCG_ENGINES;
 
-  // Mantenemos las mismas llaves v91 para conservar intactos tus datos, API Key y Firebase
-  const STATE_KEY = 'pokedex_tcg_state_v91';
+  const LEGACY_STATE_KEY = 'pokedex_tcg_state_v91';
   const CFG_KEY = 'pokedex_tcg_device_cfg_v91';
 
   // =========================================================================
-  // 1. ESTADO PERSISTENTE Y CONFIGURACIÓN DE DISPOSITIVO
+  // 1. ESTADO POR BÓVEDA + CONFIGURACIÓN DE DISPOSITIVO
   // =========================================================================
-  function createDefaultState() {
+  function createEmptyVaultState() {
+    return {
+      updatedAt: Date.now(),
+      cards: {},
+      boxes: [],
+      activeSets: ['MEG', 'PFL', 'MEP'],
+      customSets: [],
+      collapsedGroups: {},
+      binderPages: [Array(9).fill(null)],
+      gridCols: 3,
+      eurToUsd: DATA.DEFAULT_EUR_TO_USD
+    };
+  }
+
+  function createAdminDefaultState() {
     return {
       updatedAt: Date.now(),
       cards: DATA.buildInitialCards(),
@@ -27,41 +40,63 @@
     };
   }
 
-  function loadState() {
+  function stateStorageKey(vaultKey) {
+    return `omnidex_vault_cache_${vaultKey}`;
+  }
+
+  function normalizeState(raw, isAdminOwnVault) {
+    const base = isAdminOwnVault ? createAdminDefaultState() : createEmptyVaultState();
+    if (!raw || typeof raw !== 'object') return base;
+    return Object.assign(base, raw, {
+      cards: raw.cards && typeof raw.cards === 'object' ? raw.cards : base.cards,
+      boxes: Array.isArray(raw.boxes) ? raw.boxes : base.boxes,
+      activeSets: Array.isArray(raw.activeSets) ? raw.activeSets : base.activeSets,
+      customSets: Array.isArray(raw.customSets) ? raw.customSets : [],
+      collapsedGroups: raw.collapsedGroups || {},
+      binderPages: Array.isArray(raw.binderPages) && raw.binderPages.length ? raw.binderPages : base.binderPages,
+      gridCols: [2, 3, 4].includes(Number(raw.gridCols)) ? Number(raw.gridCols) : 3
+    });
+  }
+
+  function loadLocalVaultState(vaultKey, ownerEmail) {
+    const isAdminOwn = CLOUD.isAdminEmail(ownerEmail);
     try {
-      const raw = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
-      if (raw && raw.cards) {
-        const base = createDefaultState();
-        return Object.assign(base, raw, {
-          activeSets: Array.isArray(raw.activeSets) ? raw.activeSets : base.activeSets,
-          customSets: Array.isArray(raw.customSets) ? raw.customSets : [],
-          collapsedGroups: raw.collapsedGroups || {},
-          binderPages: Array.isArray(raw.binderPages) && raw.binderPages.length ? raw.binderPages : base.binderPages,
-          gridCols: [2, 3, 4].includes(Number(raw.gridCols)) ? Number(raw.gridCols) : 3
-        });
-      }
+      const saved = JSON.parse(localStorage.getItem(stateStorageKey(vaultKey)) || 'null');
+      if (saved && saved.cards) return normalizeState(saved, isAdminOwn);
     } catch (_) {}
-    return createDefaultState();
+
+    // Si es la bóveda principal de Matías y tiene datos locales de v91-v93, los migra automáticamente
+    if (isAdminOwn) {
+      try {
+        const legacy = JSON.parse(localStorage.getItem(LEGACY_STATE_KEY) || 'null');
+        if (legacy && legacy.cards) return normalizeState(legacy, true);
+      } catch (_) {}
+      return createAdminDefaultState();
+    }
+
+    return createEmptyVaultState();
   }
 
   function loadDeviceCfg() {
     try {
-      return Object.assign({ firebaseUrl: '', vaultId: '', geminiKey: '' }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+      return Object.assign({ geminiKey: '', lastAdminVaultKey: '' }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
     } catch (_) {
-      return { firebaseUrl: '', vaultId: '', geminiKey: '' };
+      return { geminiKey: '', lastAdminVaultKey: '' };
     }
   }
 
-  let state = loadState();
   let deviceCfg = loadDeviceCfg();
+  let state = createEmptyVaultState();
+  let adminDirectory = [];
+  let activeVault = null; // { vaultKey, ownerEmail, label }
+  let deferredInstallPrompt = null;
 
-  // Estado UI efímero + historial de navegación para el botón Retorno
   let ui = {
     tab: 'cards',
     selectedSet: 'ALL',
-    ownFilter: 'owned', // 'owned' | 'all' | 'hits'
+    ownFilter: 'owned',
     search: '',
-    sort: 'num',        // 'num' | 'value' | 'hits' | 'dupes'
+    sort: 'num',
     binderMode: false,
     binderPage: 0,
     binderTargetSlot: null,
@@ -76,20 +111,13 @@
   const navHistory = [];
 
   function snapshotNav() {
-    return {
-      tab: ui.tab,
-      selectedSet: ui.selectedSet,
-      ownFilter: ui.ownFilter,
-      binderMode: ui.binderMode
-    };
+    return { tab: ui.tab, selectedSet: ui.selectedSet, ownFilter: ui.ownFilter, binderMode: ui.binderMode };
   }
 
   function pushNavHistory() {
     const snap = snapshotNav();
     const last = navHistory[navHistory.length - 1];
-    if (last && last.tab === snap.tab && last.selectedSet === snap.selectedSet && last.ownFilter === snap.ownFilter && last.binderMode === snap.binderMode) {
-      return;
-    }
+    if (last && last.tab === snap.tab && last.selectedSet === snap.selectedSet && last.ownFilter === snap.ownFilter && last.binderMode === snap.binderMode) return;
     navHistory.push(snap);
     if (navHistory.length > 25) navHistory.shift();
   }
@@ -103,7 +131,6 @@
     const logoSlot = document.getElementById('brand-logo-slot');
     const shouldShow = navHistory.length > 0 || !isAtRootHome();
     backBtn.classList.toggle('hidden', !shouldShow);
-    // En pantallas pequeñas ocultamos el logo cuando aparece Retorno para no apretar el header
     logoSlot.classList.toggle('hidden', shouldShow);
     logoSlot.classList.toggle('sm:flex', shouldShow);
   }
@@ -124,7 +151,9 @@
 
   function saveState(pushCloud = true) {
     state.updatedAt = Date.now();
-    try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (_) {}
+    if (activeVault?.vaultKey) {
+      try { localStorage.setItem(stateStorageKey(activeVault.vaultKey), JSON.stringify(state)); } catch (_) {}
+    }
     if (pushCloud) CLOUD.schedulePush(state);
   }
 
@@ -151,11 +180,8 @@
     return (Number(c.normal) || 0) + (Number(c.reverse) || 0) + (Number(c.hit) || 0) + (Number(c.promo) || 0);
   }
 
-  // Regla Global: Solo colecciones donde tienes cartas O activadas manualmente
   function getVisibleSets() {
-    const ownedSetIds = new Set(
-      Object.values(state.cards).filter(c => cardTotal(c) > 0).map(c => c.set)
-    );
+    const ownedSetIds = new Set(Object.values(state.cards).filter(c => cardTotal(c) > 0).map(c => c.set));
     const activeSetIds = new Set(state.activeSets || []);
     return getAllSets().filter(s => ownedSetIds.has(s.id) || activeSetIds.has(s.id));
   }
@@ -184,9 +210,7 @@
     if (c?.name) return c.name;
     const cached = ENG.getCachedCardMeta(setId, num);
     if (cached?.name) return cached.name;
-    if (setId === 'MEE' || setId === 'MEE30') {
-      return DATA.ENERGY_INFO[Number(num)]?.name || `Basic Energy #${num}`;
-    }
+    if (setId === 'MEE' || setId === 'MEE30') return DATA.ENERGY_INFO[Number(num)]?.name || `Basic Energy #${num}`;
     const known = DATA.KNOWN_CARDS[key];
     if (known?.name) return known.name;
     return `${setId} ${formatNum(setId, num)}`;
@@ -231,11 +255,11 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
   }
 
   // =========================================================================
-  // 3. LONG-PRESS ULTRA HD (SIN MENÚ MOLESTO EN ANDROID)
+  // 3. LONG-PRESS ULTRA HD
   // =========================================================================
   const hdOverlay = document.getElementById('hd-preview-overlay');
   const hdImg = document.getElementById('hd-preview-img');
@@ -276,7 +300,6 @@
 
   function bindCardInteractions(tileEl, setId, num) {
     let openedHdThisPress = false;
-
     tileEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
     tileEl.addEventListener('pointerdown', (e) => {
@@ -286,7 +309,6 @@
       pressStartX = e.clientX;
       pressStartY = e.clientY;
       tileEl.classList.add('pressing');
-
       clearTimeout(pressTimer);
       pressTimer = setTimeout(() => {
         openedHdThisPress = true;
@@ -299,7 +321,6 @@
       const rect = tileEl.getBoundingClientRect();
       tileEl.style.setProperty('--gx', `${((e.clientX - rect.left) / rect.width) * 100}%`);
       tileEl.style.setProperty('--gy', `${((e.clientY - rect.top) / rect.height) * 100}%`);
-
       if (Math.hypot(e.clientX - pressStartX, e.clientY - pressStartY) > 12) {
         clearTimeout(pressTimer);
         tileEl.classList.remove('pressing');
@@ -310,9 +331,7 @@
       if (e.target.closest('button')) return;
       clearTimeout(pressTimer);
       tileEl.classList.remove('pressing');
-      if (!openedHdThisPress && !hdActive) {
-        openInspector(setId, num);
-      }
+      if (!openedHdThisPress && !hdActive) openInspector(setId, num);
     });
 
     tileEl.addEventListener('pointerleave', () => {
@@ -322,7 +341,149 @@
   }
 
   // =========================================================================
-  // 4. RENDER VISTA 1: CARTAS + CARPETA LIBRE 3×3
+  // 4. GESTIÓN DE CUENTAS GOOGLE Y MULTI-BÓVEDA
+  // =========================================================================
+  function selectVault(vaultInfo) {
+    if (!vaultInfo) return;
+    activeVault = vaultInfo;
+    ui.selectedSet = 'ALL';
+    ui.binderMode = false;
+    ui.binderPage = 0;
+
+    state = loadLocalVaultState(vaultInfo.vaultKey, vaultInfo.ownerEmail);
+
+    const user = CLOUD.getUser();
+    const isAdmin = user && CLOUD.isAdminEmail(user.email);
+    const isFriendVault = isAdmin && !CLOUD.isAdminEmail(vaultInfo.ownerEmail);
+
+    if (isAdmin) {
+      deviceCfg.lastAdminVaultKey = vaultInfo.vaultKey;
+      saveDeviceCfg();
+
+      const bar = document.getElementById('admin-vault-bar');
+      const badge = document.getElementById('admin-vault-badge');
+      const hint = document.getElementById('admin-vault-hint');
+      const sel = document.getElementById('admin-vault-select');
+
+      bar.classList.remove('hidden');
+      sel.value = vaultInfo.vaultKey;
+
+      if (isFriendVault) {
+        bar.className = 'border-t border-[#9d7bc4]/45 bg-[#1a1428]/95';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase shrink-0 bg-[#9d7bc4]/25 text-[#d7beff] border border-[#9d7bc4]/45';
+        badge.textContent = 'AMIGO';
+        hint.textContent = `Editando bóveda de ${vaultInfo.label}`;
+      } else {
+        bar.className = 'border-t border-slate-800/80 bg-[#111620]/95';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase shrink-0 bg-[#c9a24b]/20 text-[#e0bc68] border border-[#c9a24b]/35';
+        badge.textContent = 'ADMIN';
+        hint.textContent = 'Tu bóveda principal';
+      }
+      renderAdminVaultsList();
+    }
+
+    document.getElementById('vault-owner-title').textContent = `OMNIDEX · ${vaultInfo.label}`;
+    document.getElementById('scanner-target-vault-sub').textContent = `Guardará directamente en: ${vaultInfo.label}`;
+
+    renderAllViews();
+
+    CLOUD.connectVault(
+      vaultInfo,
+      () => state,
+      (remotePayload, remoteTs, incomingKey) => {
+        if (!activeVault || activeVault.vaultKey !== incomingKey) return;
+        state = normalizeState(remotePayload, CLOUD.isAdminEmail(activeVault.ownerEmail));
+        state.updatedAt = remoteTs;
+        try { localStorage.setItem(stateStorageKey(incomingKey), JSON.stringify(state)); } catch (_) {}
+        renderAllViews();
+      }
+    );
+  }
+
+  function renderAdminVaultsList() {
+    const sel = document.getElementById('admin-vault-select');
+    const listWrap = document.getElementById('admin-vaults-list');
+
+    sel.innerHTML = adminDirectory.map(v =>
+      `<option value="${escapeHtml(v.vaultKey)}">${escapeHtml(v.label)}</option>`
+    ).join('');
+    if (activeVault) sel.value = activeVault.vaultKey;
+
+    listWrap.innerHTML = adminDirectory.map(v => {
+      const isActive = activeVault?.vaultKey === v.vaultKey;
+      return `
+        <div class="rounded-xl bg-[#0d121b] border ${isActive ? 'border-[#c9a24b]' : 'border-slate-800'} px-3 py-2 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-100 truncate">${escapeHtml(v.label)}</div>
+            <div class="text-[10px] font-mono text-slate-400 truncate">${escapeHtml(v.ownerEmail)}</div>
+          </div>
+          <button type="button" data-switch-vault="${escapeHtml(v.vaultKey)}"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${isActive ? 'bg-[#c9a24b] text-[#0a0d12]' : 'bg-[#161c28] border border-slate-700 text-slate-200 hover:border-[#c9a24b]'}">
+            ${isActive ? 'Activa' : 'Abrir'}
+          </button>
+        </div>`;
+    }).join('');
+
+    listWrap.querySelectorAll('[data-switch-vault]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = adminDirectory.find(x => x.vaultKey === btn.dataset.switchVault);
+        if (target) {
+          selectVault(target);
+          showToast(`Cambiado a ${target.label}`);
+        }
+      });
+    });
+  }
+
+  async function handleAuthChanged(user, isAdmin, initErr) {
+    const gate = document.getElementById('auth-gate');
+    const loadingBox = document.getElementById('auth-loading-box');
+    const actionsBox = document.getElementById('auth-actions-box');
+    const errBox = document.getElementById('auth-error-msg');
+
+    if (initErr) {
+      loadingBox.classList.add('hidden');
+      actionsBox.classList.remove('hidden');
+      errBox.textContent = initErr.message || 'No se pudo conectar con Firebase.';
+      errBox.classList.remove('hidden');
+      return;
+    }
+
+    if (!user) {
+      gate.classList.remove('hidden');
+      loadingBox.classList.add('hidden');
+      actionsBox.classList.remove('hidden');
+      document.getElementById('admin-vault-bar').classList.add('hidden');
+      document.getElementById('settings-admin-panel').classList.add('hidden');
+      return;
+    }
+
+    // Usuario autenticado con Google
+    gate.classList.add('hidden');
+    document.getElementById('settings-user-name').textContent = user.displayName || 'Coleccionista';
+    document.getElementById('settings-user-email').textContent = user.email || '';
+    if (user.photoURL) document.getElementById('settings-user-avatar').src = user.photoURL;
+
+    if (isAdmin) {
+      document.getElementById('settings-admin-panel').classList.remove('hidden');
+      adminDirectory = await CLOUD.loadAdminDirectory();
+      renderAdminVaultsList();
+      const preferred = adminDirectory.find(v => v.vaultKey === deviceCfg.lastAdminVaultKey) || adminDirectory[0];
+      selectVault(preferred);
+    } else {
+      document.getElementById('admin-vault-bar').classList.add('hidden');
+      document.getElementById('settings-admin-panel').classList.add('hidden');
+      const email = CLOUD.normalizeEmail(user.email);
+      selectVault({
+        vaultKey: CLOUD.emailToVaultKey(email),
+        ownerEmail: email,
+        label: user.displayName ? `Bóveda de ${user.displayName.split(' ')[0]}` : email
+      });
+    }
+  }
+
+  // =========================================================================
+  // 5. RENDER VISTA 1: CARTAS + CARPETA LIBRE 3×3
   // =========================================================================
   function renderSetFilterPills() {
     const wrap = document.getElementById('set-filter-pills');
@@ -369,10 +530,7 @@
 
   function buildCardEntriesForCurrentView() {
     const visibleSets = getVisibleSets();
-    const targetSets = ui.selectedSet === 'ALL'
-      ? visibleSets
-      : visibleSets.filter(s => s.id === ui.selectedSet);
-
+    const targetSets = ui.selectedSet === 'ALL' ? visibleSets : visibleSets.filter(s => s.id === ui.selectedSet);
     const entries = [];
 
     if (ui.ownFilter === 'all' && ui.selectedSet !== 'ALL' && targetSets.length === 1) {
@@ -389,9 +547,7 @@
       }
       Object.values(state.cards).forEach(c => {
         const key = `${c.set}-${c.num}`;
-        if (c.set === s.id && !seen.has(key) && cardTotal(c) > 0) {
-          entries.push({ set: s, num: c.num, card: c });
-        }
+        if (c.set === s.id && !seen.has(key) && cardTotal(c) > 0) entries.push({ set: s, num: c.num, card: c });
       });
     } else if (ui.ownFilter === 'all' && ui.selectedSet === 'ALL') {
       const seen = new Set();
@@ -410,9 +566,7 @@
         for (let i = 0; i < cap; i++) {
           const num = start + i;
           const key = `${s.id}-${num}`;
-          if (!seen.has(key)) {
-            entries.push({ set: s, num, card: DATA.mkCard(s.id, num) });
-          }
+          if (!seen.has(key)) entries.push({ set: s, num, card: DATA.mkCard(s.id, num) });
         }
       });
     } else {
@@ -436,24 +590,17 @@
         return name.includes(q) || code.includes(q);
       });
     }
-
-    if (ui.sort === 'dupes') {
-      filtered = filtered.filter(e => cardTotal(e.card) >= 2);
-    }
+    if (ui.sort === 'dupes') filtered = filtered.filter(e => cardTotal(e.card) >= 2);
 
     filtered.sort((a, b) => {
-      if (ui.sort === 'value') {
-        return getUnitUsd(b.card) - getUnitUsd(a.card);
-      }
+      if (ui.sort === 'value') return getUnitUsd(b.card) - getUnitUsd(a.card);
       if (ui.sort === 'hits') {
         const ha = (a.card.hit || 0) * 3 + (a.card.promo || 0) * 2 + (a.card.reverse || 0);
         const hb = (b.card.hit || 0) * 3 + (b.card.promo || 0) * 2 + (b.card.reverse || 0);
         if (hb !== ha) return hb - ha;
         return getUnitUsd(b.card) - getUnitUsd(a.card);
       }
-      if (ui.sort === 'dupes') {
-        return cardTotal(b.card) - cardTotal(a.card);
-      }
+      if (ui.sort === 'dupes') return cardTotal(b.card) - cardTotal(a.card);
       if (a.set.id !== b.set.id) return a.set.id.localeCompare(b.set.id);
       return String(a.num).localeCompare(String(b.num), undefined, { numeric: true });
     });
@@ -464,34 +611,24 @@
   function renderCardsView() {
     renderSetFilterPills();
 
-    // Botones 2x2 / 3x3 / 4x4
     document.querySelectorAll('.grid-col-btn').forEach(btn => {
       const active = Number(btn.dataset.gridCols) === state.gridCols && !ui.binderMode;
       btn.className = `grid-col-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition ${active ? 'bg-[#c9a24b] text-[#0a0d12]' : 'text-slate-400 hover:text-white'}`;
     });
 
-    // Botón Carpeta 3x3
     const bBtn = document.getElementById('btn-toggle-binder');
     bBtn.textContent = ui.binderMode ? 'Salir Carpeta' : 'Carpeta 3×3';
     bBtn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${ui.binderMode ? 'bg-[#c9a24b] border-[#c9a24b] text-[#0a0d12] font-bold' : 'border-slate-700/80 bg-[#141a26] text-slate-300 hover:text-white'}`;
 
-    // Ocultar/mostrar filtros cuando estás en modo Carpeta 3x3
     const filterDrawer = document.getElementById('cards-filter-drawer');
-    const filterToggleBtn = document.getElementById('btn-toggle-filters');
-    filterToggleBtn.classList.toggle('hidden', ui.binderMode);
-    if (ui.binderMode) {
-      filterDrawer.classList.add('hidden');
-    } else {
-      filterDrawer.classList.remove('hidden');
-    }
+    document.getElementById('btn-toggle-filters').classList.toggle('hidden', ui.binderMode);
+    filterDrawer.classList.toggle('hidden', ui.binderMode);
 
-    // Botones Mías / Todas / Hits
     document.querySelectorAll('.own-filter-btn').forEach(btn => {
       const active = btn.dataset.ownFilter === ui.ownFilter;
       btn.className = `own-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition ${active ? 'bg-[#c9a24b] text-[#0a0d12]' : 'text-slate-400 hover:text-white'}`;
     });
 
-    // Menú de ordenamiento moderno
     const sortLabels = { num: '# Número', value: 'Mayor $', hits: 'Hits', dupes: 'Repetidas' };
     document.getElementById('sort-menu-label').textContent = sortLabels[ui.sort] || '# Número';
     document.querySelectorAll('.sort-opt').forEach(opt => {
@@ -504,7 +641,7 @@
     const activeSetObj = ui.selectedSet === 'ALL' ? null : getSetById(ui.selectedSet);
     document.getElementById('active-set-subtitle').textContent = ui.binderMode
       ? 'Modo Álbum 9 bolsillos'
-      : (activeSetObj ? activeSetObj.name : 'Todas mis colecciones');
+      : (activeSetObj ? activeSetObj.name : 'Todas las colecciones');
 
     const gridWrap = document.getElementById('cards-grid-container');
     const binderWrap = document.getElementById('binder-view-container');
@@ -529,7 +666,7 @@
       gridWrap.innerHTML = `
         <div class="col-span-full panel rounded-2xl p-8 text-center space-y-2">
           <div class="text-sm font-bold text-slate-200">No hay cartas con este filtro</div>
-          <p class="text-xs text-slate-400">Cambia a "Todas" para ver el set completo o escanea tus cartas nuevas.</p>
+          <p class="text-xs text-slate-400">Usa el botón dorado <strong>Escanear</strong> arriba para sumar cartas a esta bóveda o cambia a "Todas".</p>
         </div>`;
       return;
     }
@@ -590,13 +727,11 @@
   }
 
   // =========================================================================
-  // 5. CARPETA LIBRE 3×3 (INTERACTIVA CON SELECTOR DE CARTAS + AUTO-LLENAR)
+  // 6. CARPETA LIBRE 3×3
   // =========================================================================
   function getAllBinderPlacedKeys() {
     const used = new Set();
-    (state.binderPages || []).forEach(p => {
-      (p || []).forEach(k => { if (k) used.add(k); });
-    });
+    (state.binderPages || []).forEach(p => (p || []).forEach(k => { if (k) used.add(k); }));
     return used;
   }
 
@@ -644,8 +779,7 @@
   function openBinderPicker(slotIdx) {
     ui.binderTargetSlot = slotIdx;
     document.getElementById('binder-picker-title').textContent = `Elegir carta · Pág. ${ui.binderPage + 1} · Espacio ${slotIdx + 1}`;
-    const searchEl = document.getElementById('binder-picker-search');
-    searchEl.value = '';
+    document.getElementById('binder-picker-search').value = '';
     renderBinderPickerGrid('');
     document.getElementById('modal-binder-picker').classList.remove('hidden');
   }
@@ -665,7 +799,7 @@
 
     const grid = document.getElementById('binder-picker-grid');
     if (!owned.length) {
-      grid.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-400 py-6">No se encontraron cartas en tu colección</div>`;
+      grid.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-400 py-6">No se encontraron cartas en esta bóveda</div>`;
       return;
     }
 
@@ -691,7 +825,6 @@
 
       const img = item.querySelector('img');
       img.onerror = () => { img.onerror = null; img.src = imgs.fallback; };
-
       item.addEventListener('click', () => {
         if (ui.binderTargetSlot === null) return;
         state.binderPages[ui.binderPage][ui.binderTargetSlot] = key;
@@ -733,7 +866,7 @@
   }
 
   // =========================================================================
-  // 6. RENDER VISTA 2: BÓVEDA (TOP 10 JOYAS + COLECCIONES MINIMIZABLES + SVG)
+  // 7. RENDER VISTA 2: BÓVEDA
   // =========================================================================
   function renderVaultView() {
     const owned = Object.values(state.cards).filter(c => cardTotal(c) > 0);
@@ -752,10 +885,7 @@
     document.getElementById('vault-stat-hits').textContent = totalHits;
     document.getElementById('vault-stat-spent').textContent = `${spentFt.toLocaleString('es-CL')} Ft`;
 
-    const top10 = [...owned]
-      .sort((a, b) => getUnitUsd(b) - getUnitUsd(a))
-      .slice(0, 10);
-
+    const top10 = [...owned].sort((a, b) => getUnitUsd(b) - getUnitUsd(a)).slice(0, 10);
     const carousel = document.getElementById('vault-top10-carousel');
     if (!top10.length) {
       carousel.innerHTML = `<div class="panel rounded-2xl p-5 text-xs text-slate-400 w-full text-center">Escanea o agrega cartas para construir tu Top 10</div>`;
@@ -820,7 +950,6 @@
 
       const block = document.createElement('div');
       block.className = `panel rounded-2xl overflow-hidden ${collapsed ? 'accordion-collapsed' : ''}`;
-
       block.innerHTML = `
         <button type="button" data-toggle-group="${gKey}"
           class="w-full px-3.5 py-3 flex items-center justify-between gap-2 hover:bg-white/[0.02] transition">
@@ -897,7 +1026,7 @@
           if (ui.selectedSet === s.id) ui.selectedSet = 'ALL';
           saveState();
           renderVaultView();
-          showToast(`Colección ${s.name} ocultada de tu Bóveda`);
+          showToast(`Colección ${s.name} ocultada de esta bóveda`);
         });
 
         body.appendChild(row);
@@ -908,7 +1037,7 @@
   }
 
   // =========================================================================
-  // 7. RENDER VISTA 3: CAJAS
+  // 8. RENDER VISTA 3: CAJAS
   // =========================================================================
   function renderBoxesView() {
     const totalFt = state.boxes.reduce((s, b) => s + (Number(b.priceFt) || 0), 0);
@@ -921,6 +1050,11 @@
 
     const wrap = document.getElementById('boxes-list-container');
     wrap.innerHTML = '';
+
+    if (!state.boxes.length) {
+      wrap.innerHTML = `<div class="col-span-full panel rounded-2xl p-8 text-center text-xs text-slate-400">Aún no hay cajas registradas en esta bóveda.</div>`;
+      return;
+    }
 
     state.boxes.forEach(b => {
       const isOpen = b.status === 'Abierto';
@@ -962,7 +1096,7 @@
   }
 
   // =========================================================================
-  // 8. INSPECTOR 3D DE CARTA
+  // 9. INSPECTOR 3D DE CARTA
   // =========================================================================
   function openInspector(setId, num) {
     const key = `${setId}-${num}`;
@@ -987,14 +1121,11 @@
 
     renderInspectorPrices(c, s);
     renderInspectorVariants(setId, num);
-
     document.getElementById('modal-inspector').classList.remove('hidden');
 
     if (s?.tcgdexId) {
       ENG.fetchLiveCardPrice(s, num, state.eurToUsd, false).then((live) => {
-        if (live && ui.inspectorKey === key) {
-          renderInspectorPrices(state.cards[key] || c, s);
-        }
+        if (live && ui.inspectorKey === key) renderInspectorPrices(state.cards[key] || c, s);
       });
     }
   }
@@ -1053,19 +1184,17 @@
     const r = holoCard.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
-    const rx = (0.5 - py) * 18;
-    const ry = (px - 0.5) * 18;
     holoCard.classList.add('touching');
     holoCard.style.setProperty('--mx', `${px * 100}%`);
     holoCard.style.setProperty('--my', `${py * 100}%`);
-    holoCard.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    holoCard.style.transform = `rotateX(${(0.5 - py) * 18}deg) rotateY(${(px - 0.5) * 18}deg)`;
   });
   const resetHolo = () => { holoCard.classList.remove('touching'); holoCard.style.transform = 'rotateX(0) rotateY(0)'; };
   holoCard.addEventListener('pointerleave', resetHolo);
   holoCard.addEventListener('pointerup', resetHolo);
 
   // =========================================================================
-  // 9. ESCÁNER IA (AUTO-REGISTRO DE COLECCIÓN + CAJAS SELLADAS + MANUAL)
+  // 10. ESCÁNER IA
   // =========================================================================
   function stopCamera() {
     if (ui.scanStream) {
@@ -1092,8 +1221,7 @@
       stopCamera();
       aiPanel.classList.add('hidden');
       manForm.classList.remove('hidden');
-      const sel = document.getElementById('man-set');
-      sel.innerHTML = getAllSets().map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.code)} — ${escapeHtml(s.name)}</option>`).join('');
+      document.getElementById('man-set').innerHTML = getAllSets().map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.code)} — ${escapeHtml(s.name)}</option>`).join('');
     } else {
       manForm.classList.add('hidden');
       aiPanel.classList.remove('hidden');
@@ -1127,7 +1255,6 @@
         const res = await ENG.scanBoxWithAI(deviceCfg.geminiKey, dataUrl);
         laser.classList.add('hidden');
         status.classList.add('hidden');
-
         const priceFt = Number(res.estimatedMarketHuf) || Math.round((Number(res.estimatedMarketEur) || (Number(res.estimatedMarketUsd || 40) / state.eurToUsd)) / DATA.RATE_EUR);
         resBox.classList.remove('hidden');
         resBox.innerHTML = `
@@ -1145,7 +1272,7 @@
             </div>
             <p class="text-xs text-slate-300 bg-[#141a26] rounded-xl p-2.5">${escapeHtml(res.verdict || res.promosIncluded || '')}</p>
             <button id="btn-confirm-scan-box" type="button" class="w-full h-10 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">
-              Agregar a Cajas y activar colección en Bóveda
+              Guardar en ${escapeHtml(activeVault?.label || 'Bóveda')}
             </button>
           </div>`;
 
@@ -1164,7 +1291,7 @@
           saveState();
           renderAllViews();
           closeScannerModal();
-          showToast(`Caja agregada y colección ${resolved.set.name} activada`);
+          showToast(`Caja agregada a ${activeVault?.label || 'tu bóveda'}`);
         });
       } else {
         const res = await ENG.scanCardWithAI(deviceCfg.geminiKey, dataUrl);
@@ -1189,13 +1316,13 @@
                 <div class="text-[10px] text-slate-400">${variantLabel}</div>
               </div>
             </div>
-            ${isNewToVault ? `<div class="rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/40 px-3 py-2 text-[11px] text-[#e0bc68]">✨ Colección nueva detectada: se agregará <strong>${escapeHtml(resolved.set.name)}</strong> automáticamente a tu Bóveda.</div>` : ''}
+            ${isNewToVault ? `<div class="rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/40 px-3 py-2 text-[11px] text-[#e0bc68]">✨ Colección nueva: se agregará <strong>${escapeHtml(resolved.set.name)}</strong> automáticamente.</div>` : ''}
             <label class="flex items-center gap-2 text-xs text-slate-300">
               <input id="chk-save-scan-photo" type="checkbox" class="accent-[#c9a24b]" />
               <span>Guardar mi foto como imagen de esta carta</span>
             </label>
             <button id="btn-confirm-scan-card" type="button" class="w-full h-10 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">
-              Confirmar y guardar en mi Bóveda
+              Confirmar y guardar en ${escapeHtml(activeVault?.label || 'Bóveda')}
             </button>
           </div>`;
 
@@ -1212,15 +1339,11 @@
           if (res.estimatedUsd && !DATA.KNOWN_CARDS[`${resolved.set.id}-${cleanNum}`] && !resolved.set.tcgdexId) {
             card.manualUsd = Number(res.estimatedUsd);
           }
-          if (document.getElementById('chk-save-scan-photo').checked) {
-            card.customImage = ui.scanDataUrl;
-          }
+          if (document.getElementById('chk-save-scan-photo').checked) card.customImage = ui.scanDataUrl;
           saveState();
           renderAllViews();
           closeScannerModal();
-          showToast(isNewToVault
-            ? `¡Agregada! Nueva colección ${resolved.set.name} añadida a tu Bóveda`
-            : `Guardada: ${res.name} (${resolved.set.code} #${ENG.padNum(cleanNum)})`);
+          showToast(`Guardada en ${activeVault?.label || 'Bóveda'}: ${res.name}`);
         });
       }
     } catch (err) {
@@ -1239,14 +1362,13 @@
   }
 
   // =========================================================================
-  // 10. MODAL AGREGAR COLECCIÓN (+)
+  // 11. MODAL AGREGAR COLECCIÓN (+) Y CALCULADORA DE INTERCAMBIO
   // =========================================================================
   let officialSetsCache = [];
 
   async function openAddSetModal() {
     document.getElementById('modal-add-set').classList.remove('hidden');
     renderBuiltinHiddenSets();
-
     const resWrap = document.getElementById('official-set-results');
     resWrap.innerHTML = `<div class="text-xs text-slate-400 py-2">Cargando catálogo oficial TCGdex...</div>`;
     officialSetsCache = await ENG.fetchAllOfficialSets();
@@ -1259,10 +1381,7 @@
     const wrap = document.getElementById('add-set-builtin-wrap');
     const list = document.getElementById('add-set-builtin-list');
 
-    if (!hidden.length) {
-      wrap.classList.add('hidden');
-      return;
-    }
+    if (!hidden.length) { wrap.classList.add('hidden'); return; }
     wrap.classList.remove('hidden');
     list.innerHTML = hidden.map(s => `
       <div class="rounded-xl bg-[#0d121b] border border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
@@ -1282,7 +1401,7 @@
         saveState();
         renderAllViews();
         renderBuiltinHiddenSets();
-        showToast('Colección agregada a tu Bóveda');
+        showToast('Colección agregada');
       });
     });
   }
@@ -1290,10 +1409,7 @@
   function renderOfficialSetSearch(query) {
     const q = query.trim().toLowerCase();
     const resWrap = document.getElementById('official-set-results');
-    const matches = officialSetsCache
-      .filter(s => !q || s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q))
-      .slice(0, 24);
-
+    const matches = officialSetsCache.filter(s => !q || s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)).slice(0, 24);
     if (!matches.length) {
       resWrap.innerHTML = `<div class="text-xs text-slate-500 py-2">Sin resultados para "${escapeHtml(query)}"</div>`;
       return;
@@ -1337,21 +1453,13 @@
     });
   }
 
-  // =========================================================================
-  // 11. CALCULADORA DE INTERCAMBIO (MEW DINERO)
-  // =========================================================================
   function renderTradeModal() {
-    const owned = Object.values(state.cards)
-      .filter(c => cardTotal(c) > 0)
-      .sort((a, b) => getUnitUsd(b) - getUnitUsd(a));
-
-    const sel = document.getElementById('trade-give-select');
-    sel.innerHTML = `<option value="">+ Elegir carta tuya...</option>` +
+    const owned = Object.values(state.cards).filter(c => cardTotal(c) > 0).sort((a, b) => getUnitUsd(b) - getUnitUsd(a));
+    document.getElementById('trade-give-select').innerHTML = `<option value="">+ Elegir carta tuya...</option>` +
       owned.map(c => `<option value="${c.set}-${c.num}">${escapeHtml(getCardName(c.set, c.num))} (${c.set} #${ENG.padNum(c.num)}) · $${getUnitUsd(c).toFixed(2)}</option>`).join('');
 
     const giveTotal = ui.tradeGive.reduce((s, x) => s + x.usd, 0);
     const getTotal = ui.tradeGet.reduce((s, x) => s + x.usd, 0);
-
     document.getElementById('trade-give-total').textContent = `$${giveTotal.toFixed(2)}`;
     document.getElementById('trade-get-total').textContent = `$${getTotal.toFixed(2)}`;
 
@@ -1372,28 +1480,19 @@
 
     const diff = getTotal - giveTotal;
     const banner = document.getElementById('trade-verdict-banner');
-    if (giveTotal === 0 && getTotal === 0) {
-      banner.innerHTML = `<div class="text-xs text-slate-400">Agrega cartas en ambos lados para evaluar el trato</div>`;
-    } else if (Math.abs(diff) <= Math.max(0.75, giveTotal * 0.08)) {
-      banner.innerHTML = `<div class="text-xs font-extrabold text-[#e0bc68]">Trato parejo · Diferencia $${Math.abs(diff).toFixed(2)} USD</div>`;
-    } else if (diff > 0) {
-      banner.innerHTML = `<div class="text-xs font-extrabold text-[#7cd4aa]">Te favorece por +$${diff.toFixed(2)} USD</div>`;
-    } else {
-      banner.innerHTML = `<div class="text-xs font-extrabold text-[#d96b6b]">Das $${Math.abs(diff).toFixed(2)} USD de más</div>`;
-    }
+    if (giveTotal === 0 && getTotal === 0) banner.innerHTML = `<div class="text-xs text-slate-400">Agrega cartas en ambos lados para evaluar el trato</div>`;
+    else if (Math.abs(diff) <= Math.max(0.75, giveTotal * 0.08)) banner.innerHTML = `<div class="text-xs font-extrabold text-[#e0bc68]">Trato parejo · Diferencia $${Math.abs(diff).toFixed(2)} USD</div>`;
+    else if (diff > 0) banner.innerHTML = `<div class="text-xs font-extrabold text-[#7cd4aa]">Te favorece por +$${diff.toFixed(2)} USD</div>`;
+    else banner.innerHTML = `<div class="text-xs font-extrabold text-[#d96b6b]">Das $${Math.abs(diff).toFixed(2)} USD de más</div>`;
   }
 
   // =========================================================================
-  // 12. NAVEGACIÓN, NUBE EN VIVO Y EVENTOS
+  // 12. NAVEGACIÓN, PWA AUTO-UPDATE Y LISTENERS
   // =========================================================================
   function switchTab(tab, recordHistory = true) {
-    if (recordHistory && ui.tab !== tab) {
-      pushNavHistory();
-    }
+    if (recordHistory && ui.tab !== tab) pushNavHistory();
     ui.tab = tab;
-    ['cards', 'vault', 'boxes', 'settings'].forEach(t => {
-      document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-    });
+    ['cards', 'vault', 'boxes', 'settings'].forEach(t => document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab));
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
       const active = btn.dataset.tab === tab;
       btn.className = `nav-tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${active ? 'text-[#e0bc68]' : 'text-slate-500 hover:text-slate-300'}`;
@@ -1416,27 +1515,8 @@
     const txt = document.getElementById('cloud-status-text');
     const badge = document.getElementById('settings-cloud-badge');
     dot.className = `cloud-dot ${status}`;
-    txt.textContent = label || (status === 'live' ? 'En vivo' : status === 'syncing' ? 'Sincronizando...' : 'Solo local');
+    txt.textContent = label || (status === 'live' ? 'En vivo' : status === 'syncing' ? 'Sincronizando...' : 'Local');
     badge.textContent = status === 'live' ? 'En vivo' : status === 'syncing' ? 'Sincronizando' : status === 'error' ? 'Error' : 'Local';
-  }
-
-  function connectCloudFromCfg() {
-    if (!deviceCfg.firebaseUrl || !deviceCfg.vaultId) {
-      updateCloudUI('local', 'Solo local');
-      return;
-    }
-    CLOUD.connect(
-      deviceCfg.firebaseUrl,
-      deviceCfg.vaultId,
-      () => state,
-      (remotePayload, remoteTs) => {
-        state = Object.assign(createDefaultState(), remotePayload, { updatedAt: remoteTs });
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (_) {}
-        renderAllViews();
-        showToast('Bóveda sincronizada en vivo desde tu otro dispositivo');
-      },
-      updateCloudUI
-    );
   }
 
   async function runPriceSync() {
@@ -1448,9 +1528,17 @@
     showToast(updated > 0 ? `Precios actualizados (${updated} cartas en vivo)` : 'Precios al día');
   }
 
-  // =========================================================================
-  // 13. INICIALIZACIÓN Y LISTENERS
-  // =========================================================================
+  function registerPWA() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js?v=94').catch((e) => console.warn('SW register:', e));
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('btn-install-pwa').classList.remove('hidden');
+    });
+  }
+
   function initIcons() {
     document.getElementById('brand-logo-slot').innerHTML = DATA.getIcon('pokeball', 'w-6 h-6');
     document.getElementById('icon-mew-money').innerHTML = DATA.getIcon('mewMoney', 'w-5 h-5');
@@ -1460,7 +1548,73 @@
   }
 
   function bindGlobalEvents() {
-    // Botón Retorno superior + Navegación inferior
+    // Login & Logout con Google
+    document.getElementById('btn-google-login').addEventListener('click', async () => {
+      const errBox = document.getElementById('auth-error-msg');
+      errBox.classList.add('hidden');
+      try {
+        await CLOUD.signInWithGoogle();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-google-logout').addEventListener('click', async () => {
+      if (!confirm('¿Cerrar tu sesión de Google en OMNIDEX?')) return;
+      await CLOUD.signOut();
+      showToast('Sesión cerrada');
+    });
+
+    // Instalar PWA
+    document.getElementById('btn-install-pwa').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btn-install-pwa').classList.add('hidden');
+    });
+
+    // Selector de bóveda en barra superior de Admin
+    document.getElementById('admin-vault-select').addEventListener('change', (e) => {
+      const target = adminDirectory.find(v => v.vaultKey === e.target.value);
+      if (target) {
+        selectVault(target);
+        showToast(`Cambiado a ${target.label}`);
+      }
+    });
+
+    // Crear bóveda nueva de amigo (Admin)
+    document.getElementById('admin-add-friend-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('friend-name-input').value.trim();
+      const email = document.getElementById('friend-email-input').value.trim();
+      try {
+        const created = await CLOUD.createFriendVault(email, name, createEmptyVaultState());
+        adminDirectory = await CLOUD.loadAdminDirectory();
+        renderAdminVaultsList();
+        e.target.reset();
+        selectVault(created);
+        showToast(`Bóveda "${created.label}" creada y abierta`);
+      } catch (err) {
+        showToast(err.message || 'No se pudo crear la bóveda');
+      }
+    });
+
+    // Importar bóveda antigua v91-v93 (Admin)
+    document.getElementById('btn-import-legacy').addEventListener('click', async () => {
+      const oldId = document.getElementById('legacy-vault-id-input').value.trim();
+      if (!oldId) return showToast('Escribe la clave anterior (ej: boveda-dofear-99)');
+      const legacy = await CLOUD.pullLegacyVault(oldId);
+      if (!legacy || !legacy.cards) return showToast('No se encontraron datos con esa clave anterior');
+      if (!confirm(`Se encontraron ${Object.keys(legacy.cards).length} cartas en "${oldId}". ¿Cargarlas en "${activeVault?.label}"?`)) return;
+      state = normalizeState(legacy, CLOUD.isAdminEmail(activeVault?.ownerEmail));
+      saveState(true);
+      renderAllViews();
+      showToast('Bóveda anterior migrada con éxito');
+    });
+
+    // Botón Retorno + Navegación inferior
     document.getElementById('btn-header-back').addEventListener('click', goBack);
     document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab, true)));
     document.getElementById('cloud-status-pill').addEventListener('click', () => switchTab('settings', true));
@@ -1488,7 +1642,6 @@
       document.getElementById('cards-filter-drawer').classList.toggle('drawer-hidden');
     });
 
-    // Ocultar/mostrar filtros suavemente al scrollear
     let lastY = window.scrollY;
     window.addEventListener('scroll', () => {
       if (ui.tab !== 'cards' || ui.binderMode) return;
@@ -1499,33 +1652,20 @@
       lastY = curY;
     }, { passive: true });
 
-    // Mías / Todas / Hits
     document.querySelectorAll('.own-filter-btn').forEach(btn => {
       btn.addEventListener('click', () => { ui.ownFilter = btn.dataset.ownFilter; renderCardsView(); });
     });
 
-    // Buscador
-    document.getElementById('card-search-input').addEventListener('input', (e) => {
-      ui.search = e.target.value;
-      renderCardsView();
-    });
+    document.getElementById('card-search-input').addEventListener('input', (e) => { ui.search = e.target.value; renderCardsView(); });
 
-    // Popover de Ordenamiento Moderno
     const sortPop = document.getElementById('sort-popover');
-    document.getElementById('btn-sort-menu').addEventListener('click', (e) => {
-      e.stopPropagation();
-      sortPop.classList.toggle('hidden');
-    });
+    document.getElementById('btn-sort-menu').addEventListener('click', (e) => { e.stopPropagation(); sortPop.classList.toggle('hidden'); });
     document.querySelectorAll('.sort-opt').forEach(opt => {
-      opt.addEventListener('click', () => {
-        ui.sort = opt.dataset.sort;
-        sortPop.classList.add('hidden');
-        renderCardsView();
-      });
+      opt.addEventListener('click', () => { ui.sort = opt.dataset.sort; sortPop.classList.add('hidden'); renderCardsView(); });
     });
     document.addEventListener('click', () => sortPop.classList.add('hidden'));
 
-    // Carpeta 3x3 controles + Modal Selector
+    // Carpeta 3x3
     document.getElementById('btn-binder-prev').addEventListener('click', () => { ui.binderPage = Math.max(0, ui.binderPage - 1); renderBinderView(); });
     document.getElementById('btn-binder-next').addEventListener('click', () => { ui.binderPage = Math.min(state.binderPages.length - 1, ui.binderPage + 1); renderBinderView(); });
     document.getElementById('btn-binder-autofill').addEventListener('click', autofillCurrentBinderPage);
@@ -1536,23 +1676,15 @@
       renderBinderView();
     });
     document.getElementById('btn-binder-del-page').addEventListener('click', () => {
-      if (state.binderPages.length <= 1) {
-        state.binderPages[0] = Array(9).fill(null);
-      } else {
-        state.binderPages.splice(ui.binderPage, 1);
-        ui.binderPage = Math.max(0, ui.binderPage - 1);
-      }
+      if (state.binderPages.length <= 1) state.binderPages[0] = Array(9).fill(null);
+      else { state.binderPages.splice(ui.binderPage, 1); ui.binderPage = Math.max(0, ui.binderPage - 1); }
       saveState();
       renderBinderView();
     });
-    document.getElementById('btn-close-binder-picker').addEventListener('click', () => {
-      document.getElementById('modal-binder-picker').classList.add('hidden');
-    });
-    document.getElementById('binder-picker-search').addEventListener('input', (e) => {
-      renderBinderPickerGrid(e.target.value);
-    });
+    document.getElementById('btn-close-binder-picker').addEventListener('click', () => document.getElementById('modal-binder-picker').classList.add('hidden'));
+    document.getElementById('binder-picker-search').addEventListener('input', (e) => renderBinderPickerGrid(e.target.value));
 
-    // Bóveda controles
+    // Bóveda
     document.getElementById('btn-open-add-set').addEventListener('click', openAddSetModal);
     document.getElementById('btn-close-add-set').addEventListener('click', () => document.getElementById('modal-add-set').classList.add('hidden'));
     document.getElementById('btn-vault-sync-prices').addEventListener('click', runPriceSync);
@@ -1564,7 +1696,6 @@
       renderVaultView();
     });
 
-    // Modal Agregar Colección
     document.getElementById('official-set-search').addEventListener('input', (e) => renderOfficialSetSearch(e.target.value));
     document.getElementById('custom-set-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1580,7 +1711,7 @@
       showToast(`Colección ${name} creada`);
     });
 
-    // Inspector eventos
+    // Inspector
     document.getElementById('btn-close-inspector').addEventListener('click', () => document.getElementById('modal-inspector').classList.add('hidden'));
     ['insp-lang', 'insp-cond', 'insp-notes', 'insp-manual-usd'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
@@ -1645,10 +1776,7 @@
       if (!ui.inspectorKey) return;
       const c = state.cards[ui.inspectorKey];
       const box = document.getElementById('insp-ai-grade-box');
-      if (!c?.customImage) {
-        showToast('Primero sube una foto real de tu carta para evaluar su estado');
-        return;
-      }
+      if (!c?.customImage) return showToast('Primero sube una foto real de tu carta para evaluar su estado');
       box.classList.remove('hidden');
       box.textContent = 'Evaluando centrado, bordes y superficie con Gemini Vision...';
       try {
@@ -1663,7 +1791,7 @@
       }
     });
 
-    // Escáner eventos
+    // Escáner
     document.getElementById('btn-open-scanner').addEventListener('click', () => openScannerModal('card'));
     document.getElementById('btn-scan-box-shortcut').addEventListener('click', () => openScannerModal('box'));
     document.getElementById('btn-close-scanner').addEventListener('click', closeScannerModal);
@@ -1724,11 +1852,8 @@
       showToast(`Carta ${setId} #${ENG.padNum(num)} agregada`);
     });
 
-    // Calculadora Intercambio
-    document.getElementById('btn-open-trade').addEventListener('click', () => {
-      renderTradeModal();
-      document.getElementById('modal-trade').classList.remove('hidden');
-    });
+    // Calculadora Cambio
+    document.getElementById('btn-open-trade').addEventListener('click', () => { renderTradeModal(); document.getElementById('modal-trade').classList.remove('hidden'); });
     document.getElementById('btn-close-trade').addEventListener('click', () => document.getElementById('modal-trade').classList.add('hidden'));
     document.getElementById('trade-give-select').addEventListener('change', (e) => {
       const key = e.target.value;
@@ -1749,7 +1874,7 @@
     });
     document.getElementById('btn-trade-clear').addEventListener('click', () => { ui.tradeGive = []; ui.tradeGet = []; renderTradeModal(); });
 
-    // Cajas modal
+    // Cajas
     document.getElementById('btn-add-box').addEventListener('click', () => document.getElementById('modal-box').classList.remove('hidden'));
     document.getElementById('btn-close-box').addEventListener('click', () => document.getElementById('modal-box').classList.add('hidden'));
     document.getElementById('box-form').addEventListener('submit', (e) => {
@@ -1769,50 +1894,24 @@
       showToast('Caja registrada');
     });
 
-    // Ajustes: Firebase, Gemini, Precios, Respaldo .TXT
-    document.getElementById('input-firebase-url').value = deviceCfg.firebaseUrl || '';
-    document.getElementById('input-vault-id').value = deviceCfg.vaultId || '';
+    // Ajustes nube, Gemini, precios y .TXT
     document.getElementById('input-gemini-key').value = deviceCfg.geminiKey || '';
-
-    document.getElementById('btn-cloud-connect').addEventListener('click', () => {
-      deviceCfg.firebaseUrl = CLOUD.parseFirebaseUrl(document.getElementById('input-firebase-url').value);
-      deviceCfg.vaultId = CLOUD.sanitizeVaultId(document.getElementById('input-vault-id').value);
-      document.getElementById('input-firebase-url').value = deviceCfg.firebaseUrl;
-      document.getElementById('input-vault-id').value = deviceCfg.vaultId;
-      saveDeviceCfg();
-      if (!deviceCfg.firebaseUrl || !deviceCfg.vaultId) {
-        showToast('Revisa tu URL de Firebase y escribe una clave de bóveda');
-        return;
-      }
-      connectCloudFromCfg();
-      showToast('Conectando a tu nube en vivo...');
-    });
 
     document.getElementById('btn-cloud-push').addEventListener('click', async () => {
       const ok = await CLOUD.pushNow(state);
-      showToast(ok ? 'Bóveda subida a la nube' : 'Conecta Firebase primero');
+      showToast(ok ? 'Bóveda guardada en la nube' : 'No se pudo guardar en la nube');
     });
 
     document.getElementById('btn-cloud-pull').addEventListener('click', async () => {
       const remote = await CLOUD.forcePull();
       if (remote && remote.cards) {
-        state = Object.assign(createDefaultState(), remote);
+        state = normalizeState(remote, CLOUD.isAdminEmail(activeVault?.ownerEmail));
         saveState(false);
         renderAllViews();
-        showToast('Bóveda descargada desde la nube');
+        showToast('Bóveda recargada desde la nube');
       } else {
-        showToast('No hay respaldo en la nube o falta conectar');
+        showToast('No hay respaldo en la nube para esta bóveda aún');
       }
-    });
-
-    document.getElementById('btn-cloud-disconnect').addEventListener('click', () => {
-      CLOUD.disconnect();
-      deviceCfg.firebaseUrl = '';
-      deviceCfg.vaultId = '';
-      saveDeviceCfg();
-      document.getElementById('input-firebase-url').value = '';
-      document.getElementById('input-vault-id').value = '';
-      showToast('Desconectado de la nube');
     });
 
     document.getElementById('btn-save-gemini').addEventListener('click', () => {
@@ -1820,11 +1919,8 @@
       deviceCfg.geminiKey = cleaned;
       document.getElementById('input-gemini-key').value = cleaned;
       saveDeviceCfg();
-      if (cleaned && !cleaned.startsWith('AIza')) {
-        showToast('Ojo: una API Key válida de Gemini suele empezar con AIza...');
-      } else {
-        showToast('API Key de Gemini guardada en este dispositivo');
-      }
+      if (cleaned && !cleaned.startsWith('AIza')) showToast('Ojo: una API Key válida de Gemini suele empezar con AIza...');
+      else showToast('API Key de Gemini guardada en este dispositivo');
     });
 
     document.getElementById('btn-settings-sync-prices').addEventListener('click', runPriceSync);
@@ -1841,7 +1937,8 @@
       const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `pokedex-tcg-respaldo-${new Date().toISOString().slice(0, 10)}.txt`;
+      const slug = activeVault?.vaultKey || 'local';
+      a.download = `omnidex-${slug}-${new Date().toISOString().slice(0, 10)}.txt`;
       a.click();
       URL.revokeObjectURL(a.href);
       showToast('Respaldo .TXT descargado');
@@ -1853,11 +1950,8 @@
       const reader = new FileReader();
       reader.onload = () => {
         const parsed = CLOUD.parseSmartTXT(reader.result);
-        if (!parsed) {
-          showToast('Archivo .TXT sin bloque de recuperación válido');
-          return;
-        }
-        state = Object.assign(createDefaultState(), parsed);
+        if (!parsed) return showToast('Archivo .TXT sin bloque de recuperación válido');
+        state = normalizeState(parsed, CLOUD.isAdminEmail(activeVault?.ownerEmail));
         saveState();
         renderAllViews();
         showToast('Bóveda restaurada correctamente');
@@ -1867,21 +1961,25 @@
     });
 
     document.getElementById('btn-reset-app').addEventListener('click', () => {
-      if (!confirm('¿Restablecer tu colección a las 59 cartas y 4 cajas base?')) return;
-      state = createDefaultState();
+      const isOwn = CLOUD.isAdminEmail(activeVault?.ownerEmail);
+      const msg = isOwn
+        ? '¿Restablecer tu bóveda a las 59 cartas y 4 cajas base?'
+        : `¿Vaciar todas las cartas y cajas de "${activeVault?.label}"?`;
+      if (!confirm(msg)) return;
+      state = isOwn ? createAdminDefaultState() : createEmptyVaultState();
       saveState();
       renderAllViews();
-      showToast('Inventario restablecido');
+      showToast('Bóveda restablecida');
     });
   }
 
-  // Arranque
+  // Arranque OMNIDEX v94
   initIcons();
   bindGlobalEvents();
+  registerPWA();
   switchTab('cards', false);
-  connectCloudFromCfg();
+  CLOUD.initAuth(handleAuthChanged, updateCloudUI);
 
-  // Hidrata silenciosamente los sets principales con API TCGdex en segundo plano
   ['MEG', 'PFL', 'MEP'].forEach(id => {
     const s = getSetById(id);
     if (s?.tcgdexId) ENG.hydrateSetFromTCGdex(s).then(() => { if (ui.tab === 'cards') renderCardsView(); });

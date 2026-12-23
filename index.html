@@ -6,18 +6,64 @@
   <meta name="theme-color" content="#0a0d12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Pokédex TCG · Bóveda Coleccionista</title>
+  <meta name="apple-mobile-web-app-title" content="OMNIDEX" />
+  <title>OMNIDEX · Bóveda Coleccionista TCG</title>
+
+  <link rel="manifest" href="./manifest.json?v=94" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./styles.css?v=93" />
+  <link rel="stylesheet" href="./styles.css?v=94" />
 </head>
 <body class="pb-24 selection:bg-[#c9a24b]/30 selection:text-white">
 
   <!-- ======================================================================
-       HEADER SUPERIOR COMPACTO (CON BOTÓN RETORNO)
+       PANTALLA DE ACCESO SEGURO (LOGIN CON GOOGLE · OMNIDEX)
+       ====================================================================== -->
+  <div id="auth-gate" class="fixed inset-0 z-[85] bg-[#0a0d12] flex items-center justify-center p-5">
+    <div class="w-full max-w-sm panel-hero rounded-3xl p-6 text-center space-y-5">
+      <div class="mx-auto w-20 h-20 rounded-2xl overflow-hidden border border-[#c9a24b]/45 shadow-2xl shadow-[#c9a24b]/15 bg-[#111620] flex items-center justify-center">
+        <img src="./icon-192.png" alt="OMNIDEX" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+      </div>
+
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#c9a24b]/15 border border-[#c9a24b]/30 text-[10px] font-mono text-[#e0bc68] uppercase tracking-widest">
+          OMNIDEX · v94
+        </div>
+        <h2 class="text-2xl font-extrabold tracking-tight text-white">Bóveda Coleccionista</h2>
+        <p class="text-xs text-slate-400">Inicia sesión con tu cuenta de Google para acceder a tu colección sincronizada en tiempo real.</p>
+      </div>
+
+      <div id="auth-loading-box" class="py-3 text-xs font-mono text-[#e0bc68]">
+        Verificando sesión segura...
+      </div>
+
+      <div id="auth-actions-box" class="hidden space-y-3">
+        <button id="btn-google-login" type="button"
+          class="w-full h-12 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow-xl transition active:scale-95">
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+            <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continuar con Google</span>
+        </button>
+        <p id="auth-error-msg" class="hidden text-xs text-red-400 bg-red-950/40 border border-red-900/50 rounded-xl p-2.5"></p>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800/80 text-[10px] font-mono text-slate-500">
+        Acceso privado protegido por Firebase Auth · Cada coleccionista ve únicamente su bóveda
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       HEADER SUPERIOR COMPACTO (OMNIDEX + RETORNO)
        ====================================================================== -->
   <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0a0d12]/90 backdrop-blur-xl">
     <div class="max-w-6xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -32,12 +78,12 @@
         <div id="brand-logo-slot" class="w-9 h-9 rounded-xl bg-[#141a26] border border-[#c9a24b]/35 flex items-center justify-center shrink-0"></div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-100 truncate">Pokédex TCG</h1>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/25 shrink-0">v93</span>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-100 truncate">OMNIDEX</h1>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/25 shrink-0">v94</span>
           </div>
           <button id="cloud-status-pill" type="button" class="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-200 transition">
             <span id="cloud-dot" class="cloud-dot local"></span>
-            <span id="cloud-status-text" class="truncate max-w-[120px] sm:max-w-[220px]">Solo local</span>
+            <span id="cloud-status-text" class="truncate max-w-[130px] sm:max-w-[230px]">Conectando...</span>
           </button>
         </div>
       </div>
@@ -55,6 +101,21 @@
           <span id="icon-pokeball-cam" class="flex items-center"></span>
           <span class="text-xs sm:text-sm font-extrabold">Escanear</span>
         </button>
+      </div>
+    </div>
+
+    <!-- Barra exclusiva de Administrador: Selector rápido de Bóveda (Tuya / Marcelo / Amigos) -->
+    <div id="admin-vault-bar" class="hidden border-t border-slate-800/80 bg-[#111620]/95">
+      <div class="max-w-6xl mx-auto px-3.5 py-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="admin-vault-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase shrink-0 bg-[#c9a24b]/20 text-[#e0bc68] border border-[#c9a24b]/35">ADMIN</span>
+          <span id="admin-vault-hint" class="text-[11px] text-slate-300 truncate">Bóveda activa:</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="admin-vault-select"
+            class="h-8 px-2.5 rounded-xl bg-[#0d121b] border border-[#c9a24b]/40 text-xs font-semibold text-[#e0bc68] focus:outline-none">
+          </select>
+        </div>
       </div>
     </div>
   </header>
@@ -86,12 +147,10 @@
         </div>
       </div>
 
-      <!-- Drawer de filtros (Set pills + Mías/Todas/Hits + Buscador + Orden moderno) -->
+      <!-- Drawer de filtros -->
       <div id="cards-filter-drawer" class="filter-drawer panel rounded-2xl p-3 space-y-2.5">
-        <!-- Fila 1: Colecciones activas + botón '+' -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="set-filter-pills"></div>
 
-        <!-- Fila 2: Mías / Todas / Hits + contador -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="inline-flex bg-[#0d121b] p-1 rounded-xl border border-slate-800/90">
             <button type="button" data-own-filter="owned" class="own-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Mías</button>
@@ -101,7 +160,6 @@
           <span id="cards-count-badge" class="text-[11px] font-mono text-slate-400">0 cartas</span>
         </div>
 
-        <!-- Fila 3: Buscador + Menú de ordenamiento moderno (Popover) -->
         <div class="flex items-center gap-2">
           <div class="relative flex-1">
             <input id="card-search-input" type="search" placeholder="Buscar carta, Pokémon o #número..."
@@ -134,13 +192,11 @@
         </div>
       </div>
 
-      <!-- Hint sutil de interacción -->
       <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
         <span id="cards-interaction-hint">1 toque: ficha y precios · Mantén apretado: carta en HD</span>
         <span id="active-set-subtitle" class="font-mono text-slate-400 truncate max-w-[45%]"></span>
       </div>
 
-      <!-- Modo Grilla Normal -->
       <div id="cards-grid-container" class="cards-grid cols-3"></div>
 
       <!-- Modo Carpeta Libre 3x3 -->
@@ -174,11 +230,10 @@
 
     <!-- ==================== VISTA 2: BÓVEDA ==================== -->
     <section id="view-vault" class="hidden space-y-4">
-      <!-- Hero Financiero -->
       <div class="panel-hero rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <p class="text-[11px] font-mono uppercase tracking-widest text-[#e0bc68]">Bóveda de Coleccionista</p>
+            <p id="vault-owner-title" class="text-[11px] font-mono uppercase tracking-widest text-[#e0bc68]">OMNIDEX · Bóveda</p>
             <h2 id="vault-total-usd" class="text-3xl sm:text-4xl font-extrabold font-mono text-white mt-1">$0.00</h2>
             <p id="vault-total-multi" class="text-xs font-mono text-slate-400 mt-0.5">0 € · 0 Ft · $0 CLP</p>
           </div>
@@ -216,7 +271,7 @@
         <div id="vault-top10-carousel" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
       </div>
 
-      <!-- Mis Colecciones (Minimizables + Botón '+') -->
+      <!-- Mis Colecciones -->
       <div class="space-y-3">
         <div class="flex items-center justify-between gap-2 px-0.5">
           <div>
@@ -264,34 +319,57 @@
 
     <!-- ==================== VISTA 4: AJUSTES ==================== -->
     <section id="view-settings" class="hidden space-y-4">
-      <!-- Nube en Vivo Firebase -->
+      <!-- Cuenta Google Activa y Sincronización -->
       <div class="panel rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-bold text-slate-100">Nube en Vivo (Celular ↔ PC)</h3>
-            <p class="text-[11px] text-slate-400">Sincronización instantánea con Firebase Realtime Database</p>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img id="settings-user-avatar" src="./icon-192.png" alt="Usuario" class="w-11 h-11 rounded-full border border-[#c9a24b]/45 object-cover shrink-0" />
+            <div class="min-w-0">
+              <div id="settings-user-name" class="text-sm font-bold text-white truncate">Sin sesión</div>
+              <div id="settings-user-email" class="text-[11px] font-mono text-slate-400 truncate"></div>
+            </div>
           </div>
-          <span id="settings-cloud-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Local</span>
-        </div>
-
-        <div class="space-y-2.5">
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Enlace de tu base de datos Firebase (.firebasedatabase.app)</label>
-            <input id="input-firebase-url" type="url" placeholder="https://pokedex-tcg-xxxx-default-rtdb.europe-west1.firebasedatabase.app"
-              class="w-full h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs font-mono text-slate-100 focus:outline-none focus:border-[#c9a24b]" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Clave secreta de tu Bóveda (usa la misma en tu Xiaomi y tu PC)</label>
-            <input id="input-vault-id" type="text" placeholder="ej: boveda-dofear-99"
-              class="w-full h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs font-mono text-slate-100 focus:outline-none focus:border-[#c9a24b]" />
-          </div>
+          <span id="settings-cloud-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 shrink-0">Local</span>
         </div>
 
         <div class="flex flex-wrap gap-2 pt-1">
-          <button id="btn-cloud-connect" type="button" class="px-3.5 py-2 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">Conectar en vivo</button>
-          <button id="btn-cloud-push" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Subir ahora</button>
-          <button id="btn-cloud-pull" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Descargar ahora</button>
-          <button id="btn-cloud-disconnect" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Desconectar</button>
+          <button id="btn-cloud-push" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Guardar en nube</button>
+          <button id="btn-cloud-pull" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Recargar nube</button>
+          <button id="btn-install-pwa" type="button" class="hidden px-3.5 py-2 rounded-xl bg-[#4f9d7a]/20 border border-[#4f9d7a]/50 text-[#7cd4aa] text-xs font-extrabold">Instalar App OMNIDEX</button>
+          <button id="btn-google-logout" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <!-- Panel Exclusivo de Administrador: Gestión de Bóvedas de Amigos -->
+      <div id="settings-admin-panel" class="hidden panel rounded-2xl p-4 space-y-3 border-[#c9a24b]/35">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-[#e0bc68]">Panel Administrador · Bóvedas de Amigos</h3>
+          </div>
+          <p class="text-[11px] text-slate-400">Agrega amigos con su Gmail, cambia a su bóveda para escanear sus cartas y ellos las verán al instante desde Chile.</p>
+        </div>
+
+        <div id="admin-vaults-list" class="space-y-1.5"></div>
+
+        <form id="admin-add-friend-form" class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="text-[11px] font-mono uppercase text-slate-400">Crear bóveda para un amigo nuevo</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="friend-name-input" type="text" required placeholder="Nombre (ej: Bóveda de Diego)"
+              class="h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-[#c9a24b]" />
+            <input id="friend-email-input" type="email" required placeholder="correo@gmail.com"
+              class="h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs font-mono text-slate-100 focus:outline-none focus:border-[#c9a24b]" />
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">+ Crear bóveda autorizada</button>
+        </form>
+
+        <!-- Migración opcional de bóveda antigua v91-v93 -->
+        <div class="pt-2 border-t border-slate-800 space-y-1.5">
+          <div class="text-[10px] font-mono uppercase text-slate-500">Importar desde bóveda v91–v93 anterior (opcional)</div>
+          <div class="flex gap-2">
+            <input id="legacy-vault-id-input" type="text" placeholder="Clave anterior (ej: boveda-dofear-99)"
+              class="flex-1 h-9 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs font-mono text-slate-200" />
+            <button id="btn-import-legacy" type="button" class="px-3 py-1.5 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-300">Traer</button>
+          </div>
         </div>
       </div>
 
@@ -323,7 +401,7 @@
       <div class="panel rounded-2xl p-4 space-y-3">
         <div>
           <h3 class="text-sm font-bold text-slate-100">Respaldo Inteligente (.TXT)</h3>
-          <p class="text-[11px] text-slate-400">Un solo archivo legible que puedes guardar en Google Drive y usar para restaurar tu bóveda completa</p>
+          <p class="text-[11px] text-slate-400">Un solo archivo legible que puedes guardar en Google Drive y usar para restaurar la bóveda activa</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="btn-export-txt" type="button" class="px-3.5 py-2 rounded-xl bg-[#161c28] border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-bold">Descargar Respaldo .TXT</button>
@@ -331,7 +409,7 @@
             Restaurar desde .TXT
             <input id="input-import-txt" type="file" accept=".txt,text/plain" class="hidden" />
           </label>
-          <button id="btn-reset-app" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Restablecer base</button>
+          <button id="btn-reset-app" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Restablecer bóveda</button>
         </div>
       </div>
     </section>
@@ -389,7 +467,6 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-        <!-- Carta 3D -->
         <div class="flex flex-col items-center gap-2.5">
           <div class="holo-stage w-52 sm:w-56">
             <div id="insp-holo-card" class="holo-3d card-aspect rounded-2xl overflow-hidden border border-[#c9a24b]/40 bg-[#0d121b] shadow-2xl">
@@ -407,9 +484,7 @@
           <div id="insp-ai-grade-box" class="hidden w-full rounded-xl bg-[#0d121b] border border-[#c9a24b]/30 p-2.5 text-[11px] text-slate-300 space-y-1"></div>
         </div>
 
-        <!-- Panel Derecho: 3 Mercados + Cantidades + Metadatos -->
         <div class="space-y-3">
-          <!-- 3 Mercados -->
           <div class="rounded-2xl bg-[#0d121b] border border-slate-800 p-3 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Valoración (3 mercados)</span>
@@ -436,10 +511,8 @@
             </div>
           </div>
 
-          <!-- Variantes -->
           <div class="grid grid-cols-2 gap-2" id="insp-variants-grid"></div>
 
-          <!-- Idioma, Estado y Notas -->
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[10px] text-slate-400 mb-1">Idioma</label>
@@ -476,19 +549,17 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-white">Escáner Inteligente IA</h3>
-          <p class="text-[11px] text-slate-400">Agrega automáticamente colecciones nuevas a tu Bóveda</p>
+          <p id="scanner-target-vault-sub" class="text-[11px] text-slate-400">Agrega automáticamente colecciones nuevas a tu Bóveda</p>
         </div>
         <button id="btn-close-scanner" type="button" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
       </div>
 
-      <!-- Selector de modo -->
       <div class="grid grid-cols-3 gap-1.5 bg-[#0d121b] p-1 rounded-xl border border-slate-800">
         <button type="button" data-scan-mode="card" class="scan-mode-btn py-2 rounded-lg text-xs font-bold transition">Carta IA</button>
         <button type="button" data-scan-mode="box" class="scan-mode-btn py-2 rounded-lg text-xs font-bold transition">Caja Sellada</button>
         <button type="button" data-scan-mode="manual" class="scan-mode-btn py-2 rounded-lg text-xs font-bold transition">Manual</button>
       </div>
 
-      <!-- Panel Cámara / Foto (Modos Carta IA y Caja Sellada) -->
       <div id="scan-ai-panel" class="space-y-3">
         <div class="relative rounded-2xl overflow-hidden bg-[#080b10] border border-slate-800 aspect-[4/3] flex items-center justify-center">
           <video id="scan-video" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
@@ -517,7 +588,6 @@
         <div id="scan-result-box" class="hidden rounded-2xl bg-[#0d121b] border border-[#c9a24b]/40 p-3.5 space-y-3"></div>
       </div>
 
-      <!-- Panel Alta Manual Rápida -->
       <form id="scan-manual-form" class="hidden space-y-2.5">
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -552,7 +622,7 @@
             </select>
           </div>
         </div>
-        <button type="submit" class="w-full h-11 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">Agregar a mi Bóveda</button>
+        <button type="submit" class="w-full h-11 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">Agregar a la Bóveda</button>
       </form>
     </div>
   </div>
@@ -570,13 +640,11 @@
         <button id="btn-close-add-set" type="button" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
       </div>
 
-      <!-- Sets integrados ocultos -->
       <div id="add-set-builtin-wrap" class="space-y-2">
         <div class="text-[11px] font-mono uppercase text-[#e0bc68]">Sets disponibles para activar</div>
         <div id="add-set-builtin-list" class="space-y-1.5"></div>
       </div>
 
-      <!-- Buscar set oficial TCGdex -->
       <div class="space-y-2 pt-2 border-t border-slate-800">
         <div class="text-[11px] font-mono uppercase text-slate-400">Buscar cualquier set oficial (TCGdex)</div>
         <input id="official-set-search" type="search" placeholder="Ej: Prismatic Evolutions, 151, Surging Sparks..."
@@ -584,7 +652,6 @@
         <div id="official-set-results" class="max-h-52 overflow-y-auto space-y-1.5"></div>
       </div>
 
-      <!-- Crear set personalizado -->
       <form id="custom-set-form" class="space-y-2 pt-2 border-t border-slate-800">
         <div class="text-[11px] font-mono uppercase text-slate-400">O crear colección personalizada</div>
         <div class="grid grid-cols-3 gap-2">
@@ -620,7 +687,6 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <!-- Lado A: Yo doy -->
         <div class="rounded-2xl bg-[#0d121b] border border-slate-800 p-3 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-200">Yo entrego</span>
@@ -630,7 +696,6 @@
           <div id="trade-give-list" class="space-y-1.5 min-h-[44px]"></div>
         </div>
 
-        <!-- Lado B: Yo recibo -->
         <div class="rounded-2xl bg-[#0d121b] border border-slate-800 p-3 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-200">Yo recibo</span>
@@ -695,10 +760,10 @@
   <!-- Toast flotante -->
   <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[95] hidden px-4 py-2 rounded-full bg-[#161c28] border border-[#c9a24b]/50 text-xs font-semibold text-slate-100 shadow-2xl"></div>
 
-  <!-- Scripts Modulares con versión v=92 para actualización automática sin caché vieja -->
-  <script src="./data.js?v=93"></script>
-  <script src="./cloud.js?v=93"></script>
-  <script src="./engines.js?v=93"></script>
-  <script src="./app.js?v=93"></script>
+  <!-- Scripts Modulares OMNIDEX v94 -->
+  <script src="./data.js?v=94"></script>
+  <script src="./cloud.js?v=94"></script>
+  <script src="./engines.js?v=94"></script>
+  <script src="./app.js?v=94"></script>
 </body>
 </html>
