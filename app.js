@@ -1,11 +1,12 @@
 /* ==========================================================================
-   APP.JS — Lógica Principal Pokédex TCG v91 (Bóveda Coleccionista)
+   APP.JS — Lógica Principal Pokédex TCG v93 (Bóveda Coleccionista)
    ========================================================================== */
 (() => {
   const DATA = window.TCG_DATA;
   const CLOUD = window.TCG_CLOUD;
   const ENG = window.TCG_ENGINES;
 
+  // Mantenemos las mismas llaves v91 para conservar intactos tus datos, API Key y Firebase
   const STATE_KEY = 'pokedex_tcg_state_v91';
   const CFG_KEY = 'pokedex_tcg_device_cfg_v91';
 
@@ -54,7 +55,7 @@
   let state = loadState();
   let deviceCfg = loadDeviceCfg();
 
-  // Estado UI efímero
+  // Estado UI efímero + historial de navegación para el botón Retorno
   let ui = {
     tab: 'cards',
     selectedSet: 'ALL',
@@ -63,6 +64,7 @@
     sort: 'num',        // 'num' | 'value' | 'hits' | 'dupes'
     binderMode: false,
     binderPage: 0,
+    binderTargetSlot: null,
     inspectorKey: null,
     scanMode: 'card',
     scanStream: null,
@@ -70,6 +72,55 @@
     tradeGive: [],
     tradeGet: []
   };
+
+  const navHistory = [];
+
+  function snapshotNav() {
+    return {
+      tab: ui.tab,
+      selectedSet: ui.selectedSet,
+      ownFilter: ui.ownFilter,
+      binderMode: ui.binderMode
+    };
+  }
+
+  function pushNavHistory() {
+    const snap = snapshotNav();
+    const last = navHistory[navHistory.length - 1];
+    if (last && last.tab === snap.tab && last.selectedSet === snap.selectedSet && last.ownFilter === snap.ownFilter && last.binderMode === snap.binderMode) {
+      return;
+    }
+    navHistory.push(snap);
+    if (navHistory.length > 25) navHistory.shift();
+  }
+
+  function isAtRootHome() {
+    return ui.tab === 'cards' && ui.selectedSet === 'ALL' && !ui.binderMode;
+  }
+
+  function updateBackButton() {
+    const backBtn = document.getElementById('btn-header-back');
+    const logoSlot = document.getElementById('brand-logo-slot');
+    const shouldShow = navHistory.length > 0 || !isAtRootHome();
+    backBtn.classList.toggle('hidden', !shouldShow);
+    // En pantallas pequeñas ocultamos el logo cuando aparece Retorno para no apretar el header
+    logoSlot.classList.toggle('hidden', shouldShow);
+    logoSlot.classList.toggle('sm:flex', shouldShow);
+  }
+
+  function goBack() {
+    if (navHistory.length > 0) {
+      const prev = navHistory.pop();
+      ui.selectedSet = prev.selectedSet;
+      ui.ownFilter = prev.ownFilter;
+      ui.binderMode = prev.binderMode;
+      switchTab(prev.tab, false);
+    } else {
+      ui.selectedSet = 'ALL';
+      ui.binderMode = false;
+      switchTab('cards', false);
+    }
+  }
 
   function saveState(pushCloud = true) {
     state.updatedAt = Date.now();
@@ -218,7 +269,6 @@
     hdActive = false;
   }
 
-  // Cerrar vista HD al soltar el dedo o hacer clic en el fondo
   window.addEventListener('touchend', () => { clearTimeout(pressTimer); closeHdPreview(); }, { passive: true });
   window.addEventListener('touchcancel', () => { clearTimeout(pressTimer); closeHdPreview(); }, { passive: true });
   window.addEventListener('pointerup', () => { clearTimeout(pressTimer); closeHdPreview(); });
@@ -231,6 +281,7 @@
 
     tileEl.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
+      if (e.target.closest('button')) return;
       openedHdThisPress = false;
       pressStartX = e.clientX;
       pressStartY = e.clientY;
@@ -255,7 +306,8 @@
       }
     });
 
-    tileEl.addEventListener('pointerup', () => {
+    tileEl.addEventListener('pointerup', (e) => {
+      if (e.target.closest('button')) return;
       clearTimeout(pressTimer);
       tileEl.classList.remove('pressing');
       if (!openedHdThisPress && !hdActive) {
@@ -302,11 +354,13 @@
     wrap.innerHTML = html;
     wrap.querySelectorAll('[data-set-pill]').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (ui.selectedSet !== btn.dataset.setPill) pushNavHistory();
         ui.selectedSet = btn.dataset.setPill;
         if (ui.selectedSet !== 'ALL') {
           const s = getSetById(ui.selectedSet);
           if (s?.tcgdexId) ENG.hydrateSetFromTCGdex(s).then(() => renderCardsView());
         }
+        updateBackButton();
         renderCardsView();
       });
     });
@@ -333,7 +387,6 @@
         seen.add(key);
         entries.push({ set: s, num, card: state.cards[key] || DATA.mkCard(s.id, num) });
       }
-      // Añade cartas extra del mismo set fuera de rango
       Object.values(state.cards).forEach(c => {
         const key = `${c.set}-${c.num}`;
         if (c.set === s.id && !seen.has(key) && cardTotal(c) > 0) {
@@ -341,7 +394,6 @@
         }
       });
     } else if (ui.ownFilter === 'all' && ui.selectedSet === 'ALL') {
-      // En "Todos" + "Todas", listamos primero las tuyas y luego un vistazo de los sets activos
       const seen = new Set();
       Object.values(state.cards).forEach(c => {
         if (cardTotal(c) > 0) {
@@ -364,7 +416,6 @@
         }
       });
     } else {
-      // Mías o Hits
       const allowedIds = new Set(targetSets.map(s => s.id));
       Object.values(state.cards).forEach(c => {
         if (!allowedIds.has(c.set)) return;
@@ -376,7 +427,6 @@
       });
     }
 
-    // Filtro de búsqueda
     const q = ui.search.trim().toLowerCase();
     let filtered = entries;
     if (q) {
@@ -387,12 +437,10 @@
       });
     }
 
-    // Filtro Repetidas si está activo ese orden
     if (ui.sort === 'dupes') {
       filtered = filtered.filter(e => cardTotal(e.card) >= 2);
     }
 
-    // Ordenamiento
     filtered.sort((a, b) => {
       if (ui.sort === 'value') {
         return getUnitUsd(b.card) - getUnitUsd(a.card);
@@ -424,7 +472,18 @@
 
     // Botón Carpeta 3x3
     const bBtn = document.getElementById('btn-toggle-binder');
-    bBtn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${ui.binderMode ? 'bg-[#c9a24b]/20 border-[#c9a24b] text-[#e0bc68]' : 'border-slate-700/80 bg-[#141a26] text-slate-300 hover:text-white'}`;
+    bBtn.textContent = ui.binderMode ? 'Salir Carpeta' : 'Carpeta 3×3';
+    bBtn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${ui.binderMode ? 'bg-[#c9a24b] border-[#c9a24b] text-[#0a0d12] font-bold' : 'border-slate-700/80 bg-[#141a26] text-slate-300 hover:text-white'}`;
+
+    // Ocultar/mostrar filtros cuando estás en modo Carpeta 3x3
+    const filterDrawer = document.getElementById('cards-filter-drawer');
+    const filterToggleBtn = document.getElementById('btn-toggle-filters');
+    filterToggleBtn.classList.toggle('hidden', ui.binderMode);
+    if (ui.binderMode) {
+      filterDrawer.classList.add('hidden');
+    } else {
+      filterDrawer.classList.remove('hidden');
+    }
 
     // Botones Mías / Todas / Hits
     document.querySelectorAll('.own-filter-btn').forEach(btn => {
@@ -442,9 +501,10 @@
       opt.querySelector('.sort-check').textContent = active ? '✓' : '';
     });
 
-    // Subtítulo del set activo
     const activeSetObj = ui.selectedSet === 'ALL' ? null : getSetById(ui.selectedSet);
-    document.getElementById('active-set-subtitle').textContent = activeSetObj ? activeSetObj.name : 'Todas mis colecciones';
+    document.getElementById('active-set-subtitle').textContent = ui.binderMode
+      ? 'Modo Álbum 9 bolsillos'
+      : (activeSetObj ? activeSetObj.name : 'Todas mis colecciones');
 
     const gridWrap = document.getElementById('cards-grid-container');
     const binderWrap = document.getElementById('binder-view-container');
@@ -530,8 +590,16 @@
   }
 
   // =========================================================================
-  // 5. CARPETA LIBRE 3×3
+  // 5. CARPETA LIBRE 3×3 (INTERACTIVA CON SELECTOR DE CARTAS + AUTO-LLENAR)
   // =========================================================================
+  function getAllBinderPlacedKeys() {
+    const used = new Set();
+    (state.binderPages || []).forEach(p => {
+      (p || []).forEach(k => { if (k) used.add(k); });
+    });
+    return used;
+  }
+
   function renderBinderView() {
     if (!state.binderPages.length) state.binderPages = [Array(9).fill(null)];
     ui.binderPage = Math.max(0, Math.min(ui.binderPage, state.binderPages.length - 1));
@@ -543,14 +611,16 @@
     const page = state.binderPages[ui.binderPage];
     page.forEach((slotKey, idx) => {
       const cell = document.createElement('div');
-      if (slotKey && state.cards[slotKey]) {
+      if (slotKey && state.cards[slotKey] && cardTotal(state.cards[slotKey]) > 0) {
         const c = state.cards[slotKey];
         const s = getSetById(c.set);
         const imgs = ENG.getCardImageSources(s, c.num, c);
-        cell.className = 'card-press-zone card-aspect rounded-xl overflow-hidden border border-[#c9a24b]/40 relative bg-[#0a0d12] cursor-pointer';
+        cell.className = 'card-press-zone card-aspect rounded-xl overflow-hidden border border-[#c9a24b]/45 relative bg-[#0a0d12] cursor-pointer';
         cell.innerHTML = `
           <img src="${imgs.thumb}" alt="${escapeHtml(getCardName(c.set, c.num))}" class="w-full h-full object-cover" />
-          <button type="button" data-clear-slot="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-[10px] text-slate-300 hover:text-red-300">✕</button>`;
+          <button type="button" data-clear-slot="${idx}" title="Quitar de este bolsillo"
+            class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 border border-slate-700 text-[11px] text-slate-200 hover:text-red-300 flex items-center justify-center z-10">✕</button>
+          <span class="absolute bottom-1 left-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-mono text-slate-200 truncate text-center">${escapeHtml(getCardName(c.set, c.num))}</span>`;
         const img = cell.querySelector('img');
         img.onerror = () => { img.onerror = null; img.src = imgs.fallback; };
         cell.querySelector('[data-clear-slot]').addEventListener('click', (e) => {
@@ -561,11 +631,105 @@
         });
         bindCardInteractions(cell, c.set, c.num);
       } else {
-        cell.className = 'card-aspect rounded-xl border border-dashed border-slate-700/80 bg-[#0d121b]/60 flex flex-col items-center justify-center text-slate-500 text-[10px] font-mono p-2 text-center';
-        cell.innerHTML = `<span class="text-base text-slate-600">+</span><span>Espacio ${idx + 1}</span>`;
+        cell.className = 'card-aspect rounded-xl border border-dashed border-slate-700/80 hover:border-[#c9a24b] bg-[#0d121b]/65 hover:bg-[#c9a24b]/5 flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-[#e0bc68] text-[10px] font-mono p-2 text-center cursor-pointer transition active:scale-95';
+        cell.innerHTML = `
+          <span class="w-8 h-8 rounded-full bg-[#141a26] border border-slate-700 flex items-center justify-center text-base font-bold text-[#e0bc68]">+</span>
+          <span>Espacio ${idx + 1}</span>`;
+        cell.addEventListener('click', () => openBinderPicker(idx));
       }
       grid.appendChild(cell);
     });
+  }
+
+  function openBinderPicker(slotIdx) {
+    ui.binderTargetSlot = slotIdx;
+    document.getElementById('binder-picker-title').textContent = `Elegir carta · Pág. ${ui.binderPage + 1} · Espacio ${slotIdx + 1}`;
+    const searchEl = document.getElementById('binder-picker-search');
+    searchEl.value = '';
+    renderBinderPickerGrid('');
+    document.getElementById('modal-binder-picker').classList.remove('hidden');
+  }
+
+  function renderBinderPickerGrid(query) {
+    const q = query.trim().toLowerCase();
+    const placed = getAllBinderPlacedKeys();
+    const owned = Object.values(state.cards)
+      .filter(c => cardTotal(c) > 0)
+      .filter(c => {
+        if (!q) return true;
+        const name = getCardName(c.set, c.num).toLowerCase();
+        const code = `${c.set} ${c.num} #${ENG.padNum(c.num)}`.toLowerCase();
+        return name.includes(q) || code.includes(q);
+      })
+      .sort((a, b) => getUnitUsd(b) - getUnitUsd(a));
+
+    const grid = document.getElementById('binder-picker-grid');
+    if (!owned.length) {
+      grid.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-400 py-6">No se encontraron cartas en tu colección</div>`;
+      return;
+    }
+
+    grid.innerHTML = '';
+    owned.forEach(c => {
+      const key = `${c.set}-${c.num}`;
+      const s = getSetById(c.set);
+      const imgs = ENG.getCardImageSources(s, c.num, c);
+      const isPlaced = placed.has(key);
+
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `rounded-xl overflow-hidden bg-[#0d121b] border ${isPlaced ? 'border-[#4f9d7a]/60' : 'border-slate-800 hover:border-[#c9a24b]'} text-left flex flex-col transition active:scale-95`;
+      item.innerHTML = `
+        <div class="relative card-aspect w-full bg-[#080b10]">
+          <img src="${imgs.thumb}" alt="${escapeHtml(getCardName(c.set, c.num))}" loading="lazy" class="w-full h-full object-cover" />
+          ${isPlaced ? `<span class="absolute top-1 right-1 px-1 py-0.5 rounded bg-[#4f9d7a]/90 text-[8px] font-mono font-bold text-white">EN CARPETA</span>` : ''}
+        </div>
+        <div class="p-1.5">
+          <div class="text-[10px] font-bold text-slate-100 truncate">${escapeHtml(getCardName(c.set, c.num))}</div>
+          <div class="text-[9px] font-mono text-[#e0bc68]">${escapeHtml(s?.code || c.set)} · $${getUnitUsd(c).toFixed(2)}</div>
+        </div>`;
+
+      const img = item.querySelector('img');
+      img.onerror = () => { img.onerror = null; img.src = imgs.fallback; };
+
+      item.addEventListener('click', () => {
+        if (ui.binderTargetSlot === null) return;
+        state.binderPages[ui.binderPage][ui.binderTargetSlot] = key;
+        saveState();
+        document.getElementById('modal-binder-picker').classList.add('hidden');
+        renderBinderView();
+        showToast(`${getCardName(c.set, c.num)} colocada en Espacio ${ui.binderTargetSlot + 1}`);
+      });
+      grid.appendChild(item);
+    });
+  }
+
+  function autofillCurrentBinderPage() {
+    const page = state.binderPages[ui.binderPage];
+    const used = getAllBinderPlacedKeys();
+    const candidates = Object.values(state.cards)
+      .filter(c => cardTotal(c) > 0 && !used.has(`${c.set}-${c.num}`))
+      .sort((a, b) => {
+        const scoreA = (a.hit > 0 ? 1000 : 0) + (a.promo > 0 ? 500 : 0) + getUnitUsd(a);
+        const scoreB = (b.hit > 0 ? 1000 : 0) + (b.promo > 0 ? 500 : 0) + getUnitUsd(b);
+        return scoreB - scoreA;
+      });
+
+    let added = 0;
+    for (let i = 0; i < 9 && candidates.length; i++) {
+      if (!page[i]) {
+        const next = candidates.shift();
+        page[i] = `${next.set}-${next.num}`;
+        added++;
+      }
+    }
+    if (added > 0) {
+      saveState();
+      renderBinderView();
+      showToast(`${added} cartas colocadas en tu página ${ui.binderPage + 1}`);
+    } else {
+      showToast('Esta página ya está llena o no quedan cartas libres');
+    }
   }
 
   // =========================================================================
@@ -588,7 +752,6 @@
     document.getElementById('vault-stat-hits').textContent = totalHits;
     document.getElementById('vault-stat-spent').textContent = `${spentFt.toLocaleString('es-CL')} Ft`;
 
-    // --- TOP 10 JOYAS DE TU CARPETA (ESTRICTAMENTE LAS 10 MÁS CARAS) ---
     const top10 = [...owned]
       .sort((a, b) => getUnitUsd(b) - getUnitUsd(a))
       .slice(0, 10);
@@ -623,7 +786,6 @@
       });
     }
 
-    // --- MIS COLECCIONES (SOLO ACTIVAS + ACORDEONES MINIMIZABLES + VECTORES SVG) ---
     const visibleSets = getVisibleSets();
     const groups = {};
     visibleSets.forEach(s => {
@@ -718,10 +880,11 @@
           </div>`;
 
         row.addEventListener('click', () => {
+          pushNavHistory();
           ui.selectedSet = s.id;
           ui.ownFilter = unique > 0 ? 'owned' : 'all';
           ui.binderMode = false;
-          switchTab('cards');
+          switchTab('cards', false);
         });
 
         row.querySelector('[data-hide-set]').addEventListener('click', (e) => {
@@ -827,7 +990,6 @@
 
     document.getElementById('modal-inspector').classList.remove('hidden');
 
-    // Actualización silenciosa de precio en vivo si tiene tcgdexId
     if (s?.tcgdexId) {
       ENG.fetchLiveCardPrice(s, num, state.eurToUsd, false).then((live) => {
         if (live && ui.inspectorKey === key) {
@@ -886,7 +1048,6 @@
     });
   }
 
-  // Efecto 3D táctil / ratón en Inspector
   const holoCard = document.getElementById('insp-holo-card');
   holoCard.addEventListener('pointermove', (e) => {
     const r = holoCard.getBoundingClientRect();
@@ -1225,7 +1386,10 @@
   // =========================================================================
   // 12. NAVEGACIÓN, NUBE EN VIVO Y EVENTOS
   // =========================================================================
-  function switchTab(tab) {
+  function switchTab(tab, recordHistory = true) {
+    if (recordHistory && ui.tab !== tab) {
+      pushNavHistory();
+    }
     ui.tab = tab;
     ['cards', 'vault', 'boxes', 'settings'].forEach(t => {
       document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
@@ -1234,6 +1398,7 @@
       const active = btn.dataset.tab === tab;
       btn.className = `nav-tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${active ? 'text-[#e0bc68]' : 'text-slate-500 hover:text-slate-300'}`;
     });
+    updateBackButton();
     if (tab === 'cards') renderCardsView();
     if (tab === 'vault') renderVaultView();
     if (tab === 'boxes') renderBoxesView();
@@ -1295,22 +1460,30 @@
   }
 
   function bindGlobalEvents() {
-    // Navegación
-    document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-    document.getElementById('cloud-status-pill').addEventListener('click', () => switchTab('settings'));
+    // Botón Retorno superior + Navegación inferior
+    document.getElementById('btn-header-back').addEventListener('click', goBack);
+    document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab, true)));
+    document.getElementById('cloud-status-pill').addEventListener('click', () => switchTab('settings', true));
 
     // Grilla 2x2 / 3x3 / 4x4
     document.querySelectorAll('.grid-col-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (ui.binderMode) pushNavHistory();
         state.gridCols = Number(btn.dataset.gridCols);
         ui.binderMode = false;
         saveState();
+        updateBackButton();
         renderCardsView();
       });
     });
 
     // Carpeta 3x3 y Filtros
-    document.getElementById('btn-toggle-binder').addEventListener('click', () => { ui.binderMode = !ui.binderMode; renderCardsView(); });
+    document.getElementById('btn-toggle-binder').addEventListener('click', () => {
+      pushNavHistory();
+      ui.binderMode = !ui.binderMode;
+      updateBackButton();
+      renderCardsView();
+    });
     document.getElementById('btn-toggle-filters').addEventListener('click', () => {
       document.getElementById('cards-filter-drawer').classList.toggle('drawer-hidden');
     });
@@ -1318,7 +1491,7 @@
     // Ocultar/mostrar filtros suavemente al scrollear
     let lastY = window.scrollY;
     window.addEventListener('scroll', () => {
-      if (ui.tab !== 'cards') return;
+      if (ui.tab !== 'cards' || ui.binderMode) return;
       const drawer = document.getElementById('cards-filter-drawer');
       const curY = window.scrollY;
       if (curY > 140 && curY - lastY > 18) drawer.classList.add('drawer-hidden');
@@ -1352,9 +1525,10 @@
     });
     document.addEventListener('click', () => sortPop.classList.add('hidden'));
 
-    // Carpeta 3x3 controles
+    // Carpeta 3x3 controles + Modal Selector
     document.getElementById('btn-binder-prev').addEventListener('click', () => { ui.binderPage = Math.max(0, ui.binderPage - 1); renderBinderView(); });
     document.getElementById('btn-binder-next').addEventListener('click', () => { ui.binderPage = Math.min(state.binderPages.length - 1, ui.binderPage + 1); renderBinderView(); });
+    document.getElementById('btn-binder-autofill').addEventListener('click', autofillCurrentBinderPage);
     document.getElementById('btn-binder-add-page').addEventListener('click', () => {
       state.binderPages.push(Array(9).fill(null));
       ui.binderPage = state.binderPages.length - 1;
@@ -1370,6 +1544,12 @@
       }
       saveState();
       renderBinderView();
+    });
+    document.getElementById('btn-close-binder-picker').addEventListener('click', () => {
+      document.getElementById('modal-binder-picker').classList.add('hidden');
+    });
+    document.getElementById('binder-picker-search').addEventListener('input', (e) => {
+      renderBinderPickerGrid(e.target.value);
     });
 
     // Bóveda controles
@@ -1457,6 +1637,7 @@
         state.binderPages.push(np);
       }
       saveState();
+      if (ui.binderMode) renderBinderView();
       showToast('Carta agregada a tu Carpeta 3×3');
     });
 
@@ -1635,9 +1816,15 @@
     });
 
     document.getElementById('btn-save-gemini').addEventListener('click', () => {
-      deviceCfg.geminiKey = document.getElementById('input-gemini-key').value.trim();
+      const cleaned = document.getElementById('input-gemini-key').value.replace(/[\s"']+/g, '').trim();
+      deviceCfg.geminiKey = cleaned;
+      document.getElementById('input-gemini-key').value = cleaned;
       saveDeviceCfg();
-      showToast('API Key de Gemini guardada en este dispositivo');
+      if (cleaned && !cleaned.startsWith('AIza')) {
+        showToast('Ojo: una API Key válida de Gemini suele empezar con AIza...');
+      } else {
+        showToast('API Key de Gemini guardada en este dispositivo');
+      }
     });
 
     document.getElementById('btn-settings-sync-prices').addEventListener('click', runPriceSync);
@@ -1691,7 +1878,7 @@
   // Arranque
   initIcons();
   bindGlobalEvents();
-  switchTab('cards');
+  switchTab('cards', false);
   connectCloudFromCfg();
 
   // Hidrata silenciosamente los sets principales con API TCGdex en segundo plano

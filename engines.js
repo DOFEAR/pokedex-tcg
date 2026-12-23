@@ -397,12 +397,18 @@ window.TCG_ENGINES = (() => {
   }
 
   async function callGeminiVision(apiKey, dataUrl, promptText) {
-    const cleanKey = String(apiKey || '').trim();
+    const cleanKey = String(apiKey || '').replace(/[\s"']+/g, '').trim();
     if (!cleanKey) throw new Error('Falta tu API Key de Gemini en Ajustes.');
 
     const base64 = dataUrl.split(',')[1];
     const mimeType = (dataUrl.match(/^data:([^;]+);/) || [])[1] || 'image/jpeg';
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    // Modelos gratuitos vigentes en Gemini API (con respaldo automático)
+    const models = [
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite'
+    ];
 
     let lastErr = null;
     for (const model of models) {
@@ -419,7 +425,7 @@ window.TCG_ENGINES = (() => {
               ]
             }],
             generationConfig: {
-              temperature: 0.15,
+              temperature: 0.2,
               responseMimeType: 'application/json'
             }
           })
@@ -427,13 +433,19 @@ window.TCG_ENGINES = (() => {
 
         const json = await res.json();
         if (!res.ok) {
-          lastErr = new Error(json?.error?.message || `Error HTTP ${res.status}`);
+          const msg = json?.error?.message || `Error HTTP ${res.status}`;
+          // Si la API Key no es válida, detenemos de inmediato y avisamos claro
+          if (/api key not valid|api_key_invalid|permission denied/i.test(msg)) {
+            throw new Error('Tu API Key de Gemini no es válida en este dispositivo. Revísala en Ajustes (debe empezar con AIza...) y presiona Guardar.');
+          }
+          lastErr = new Error(msg);
           continue;
         }
         const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
         return JSON.parse(cleaned);
       } catch (err) {
+        if (/API Key de Gemini no es válida/i.test(err.message || '')) throw err;
         lastErr = err;
       }
     }
