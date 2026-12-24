@@ -2,7 +2,7 @@
   "id": "/pokedex-tcg/",
   "name": "OMNIDEX · Bóveda Coleccionista TCG",
   "short_name": "OMNIDEX",
-  "description": "Gestor y escáner IA en la nube para tu colección de cartas Pokémon TCG.",
+  "description": "Gestor y escáner IA en la nube para tu colección de cartas TCG.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

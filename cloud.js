@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CLOUD.JS — OMNIDEX v94 (Firebase Auth Google + Multi-Bóveda Segura + .TXT)
+   CLOUD.JS — OMNIDEX v95 (Google Auth Abierto + Registro Entrenador + Multi-Bóveda)
    ========================================================================== */
 window.TCG_CLOUD = (() => {
   const ADMIN_EMAIL = 'aedocartesm@gmail.com';
@@ -36,7 +36,7 @@ window.TCG_CLOUD = (() => {
   let activeVaultLabel = '';
   let currentUser = null;
   let pushTimer = null;
-  let status = 'local'; // 'local' | 'syncing' | 'live' | 'error'
+  let status = 'local';
   let lastRemoteTs = 0;
 
   let onStatusChangeCb = null;
@@ -100,7 +100,6 @@ window.TCG_CLOUD = (() => {
         await fbAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
       } catch (_) {}
 
-      // Captura resultado si volvió desde signInWithRedirect en móvil
       try {
         await fbAuth.getRedirectResult();
       } catch (redirErr) {
@@ -162,14 +161,12 @@ window.TCG_CLOUD = (() => {
     }
   }
 
-  // =========================================================================
-  // DIRECTORIO DE BÓVEDAS (SOLO ADMIN)
-  // =========================================================================
   async function loadAdminDirectory() {
     const defaults = DEFAULT_ACCOUNTS.map(a => ({
       vaultKey: emailToVaultKey(a.email),
       ownerEmail: normalizeEmail(a.email),
-      label: a.label
+      label: a.label,
+      avatar: a.email === ADMIN_EMAIL ? 'jirachi' : 'pikachu'
     }));
 
     if (!fbDb || !currentUser || !isAdminEmail(currentUser.email)) {
@@ -188,6 +185,7 @@ window.TCG_CLOUD = (() => {
           merged[d.vaultKey] = {
             ownerEmail: d.ownerEmail,
             label: d.label,
+            avatar: d.avatar,
             createdAt: Date.now()
           };
           changed = true;
@@ -201,7 +199,9 @@ window.TCG_CLOUD = (() => {
       return Object.entries(merged).map(([vaultKey, v]) => ({
         vaultKey,
         ownerEmail: normalizeEmail(v.ownerEmail),
-        label: v.label || v.ownerEmail
+        label: v.label || v.nickname || v.ownerEmail,
+        nickname: v.nickname || '',
+        avatar: v.avatar || 'jirachi'
       })).sort((a, b) => {
         if (a.ownerEmail === ADMIN_EMAIL) return -1;
         if (b.ownerEmail === ADMIN_EMAIL) return 1;
@@ -213,6 +213,28 @@ window.TCG_CLOUD = (() => {
     }
   }
 
+  async function registerUserProfileInDirectory(emailRaw, profile) {
+    if (!fbDb || !currentUser) return false;
+    const email = normalizeEmail(emailRaw);
+    const vaultKey = emailToVaultKey(email);
+    const nick = String(profile?.nickname || '').trim() || email.split('@')[0];
+    const label = isAdminEmail(email) ? `Mi Bóveda (${nick})` : `Bóveda de ${nick}`;
+    try {
+      await fbDb.ref(`omnidex_directory/${vaultKey}`).set({
+        ownerEmail: email,
+        label,
+        nickname: nick,
+        avatar: profile?.avatar || 'jirachi',
+        currency: profile?.currency || 'USD',
+        updatedAt: Date.now()
+      });
+      return true;
+    } catch (err) {
+      console.warn('Directory self-register notice:', err?.message);
+      return false;
+    }
+  }
+
   async function createFriendVault(rawEmail, rawLabel, emptyStateObj) {
     if (!fbDb || !currentUser || !isAdminEmail(currentUser.email)) {
       throw new Error('Solo el administrador puede crear bóvedas nuevas.');
@@ -221,18 +243,19 @@ window.TCG_CLOUD = (() => {
     if (!email || !email.includes('@')) {
       throw new Error('Ingresa un correo Gmail válido.');
     }
-    const label = String(rawLabel || '').trim() || `Bóveda de ${email.split('@')[0]}`;
+    const nick = String(rawLabel || '').trim() || email.split('@')[0];
+    const label = /b[oó]veda/i.test(nick) ? nick : `Bóveda de ${nick}`;
     const vaultKey = emailToVaultKey(email);
     const ts = Date.now();
 
-    // 1. Registrar en el directorio del admin
     await fbDb.ref(`omnidex_directory/${vaultKey}`).set({
       ownerEmail: email,
       label,
+      nickname: nick,
+      avatar: 'pikachu',
       createdAt: ts
     });
 
-    // 2. Inicializar la bóveda con ownerEmail para que las reglas de Firebase autoricen a ese Gmail
     const vRef = fbDb.ref(`omnidex_vaults/${vaultKey}`);
     const existing = (await vRef.once('value')).val();
     if (!existing || !existing.payload) {
@@ -241,19 +264,16 @@ window.TCG_CLOUD = (() => {
         label,
         updatedAt: ts,
         deviceId,
-        version: 'v94',
+        version: 'v95',
         payload: JSON.parse(JSON.stringify(emptyStateObj))
       });
     } else if (!existing.ownerEmail) {
       await vRef.child('ownerEmail').set(email);
     }
 
-    return { vaultKey, ownerEmail: email, label };
+    return { vaultKey, ownerEmail: email, label, nickname: nick, avatar: 'pikachu' };
   }
 
-  // =========================================================================
-  // SUSCRIPCIÓN EN VIVO A UNA BÓVEDA ESPECÍFICA
-  // =========================================================================
   function disconnectVault() {
     clearTimeout(pushTimer);
     if (activeVaultRef) {
@@ -265,7 +285,11 @@ window.TCG_CLOUD = (() => {
     activeVaultLabel = '';
   }
 
-  function connectVault(vaultInfo, getLocalState, onRemoteUpdate) {
+  function setActiveVaultLabel(newLabel) {
+    if (newLabel) activeVaultLabel = newLabel;
+  }
+
+  function connectVault(vaultInfo, getLocalState, onRemoteUpdate, onFirstSync) {
     disconnectVault();
     if (!fbDb || !currentUser || !vaultInfo?.vaultKey) return false;
 
@@ -275,6 +299,7 @@ window.TCG_CLOUD = (() => {
     activeVaultOwnerEmail = normalizeEmail(vaultInfo.ownerEmail);
     activeVaultLabel = vaultInfo.label || activeVaultOwnerEmail;
     lastRemoteTs = 0;
+    let firstFired = false;
 
     setStatus('syncing', `Cargando ${activeVaultLabel}...`);
     activeVaultRef = fbDb.ref(`omnidex_vaults/${activeVaultKey}`);
@@ -284,15 +309,23 @@ window.TCG_CLOUD = (() => {
       const local = typeof getLocalStateCb === 'function' ? getLocalStateCb() : null;
 
       if (!remote || !remote.payload) {
-        // Primera inicialización de esta bóveda en la nube
+        if (!firstFired) {
+          firstFired = true;
+          if (typeof onFirstSync === 'function') onFirstSync(false, null, activeVaultKey);
+        }
         if (local) {
           pushNow(local);
         }
-        setStatus('live', 'En vivo · Bóveda lista');
+        setStatus('live', 'Sincronizado en vivo');
         return;
       }
 
       const remoteTs = Number(remote.updatedAt) || 0;
+      if (!firstFired) {
+        firstFired = true;
+        if (typeof onFirstSync === 'function') onFirstSync(true, remote.payload, activeVaultKey);
+      }
+
       if (remote.deviceId === deviceId && remoteTs === lastRemoteTs) {
         setStatus('live', 'Sincronizado en vivo');
         return;
@@ -308,7 +341,11 @@ window.TCG_CLOUD = (() => {
     }, (err) => {
       console.warn('Vault permission/sync error:', err?.message);
       const isPerm = /permission_denied|permission denied/i.test(err?.message || '');
-      setStatus('error', isPerm ? 'Cuenta aún sin bóveda autorizada' : 'Error de sincronización');
+      setStatus('error', isPerm ? 'Actualiza reglas en Firebase' : 'Error de sincronización');
+      if (!firstFired) {
+        firstFired = true;
+        if (typeof onFirstSync === 'function') onFirstSync(false, null, activeVaultKey, err);
+      }
     });
 
     return true;
@@ -326,7 +363,7 @@ window.TCG_CLOUD = (() => {
         label: activeVaultLabel,
         updatedAt: ts,
         deviceId,
-        version: 'v94',
+        version: 'v95',
         payload: JSON.parse(JSON.stringify(stateObj))
       });
       setStatus('live', 'Sincronizado en vivo');
@@ -359,7 +396,6 @@ window.TCG_CLOUD = (() => {
     }
   }
 
-  // Importar bóveda antigua (v91-v93 en /vaults/<clave>) solo para Admin si la necesita
   async function pullLegacyVault(rawLegacyId) {
     if (!fbDb || !currentUser || !isAdminEmail(currentUser.email)) return null;
     const cleanId = String(rawLegacyId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
@@ -373,16 +409,13 @@ window.TCG_CLOUD = (() => {
     }
   }
 
-  // =========================================================================
-  // RESPALDO INTELIGENTE .TXT (Legible por humanos + bloque de recuperación)
-  // =========================================================================
   function buildSmartTXT(stateObj, helpers) {
     const owned = Object.values(stateObj.cards || {}).filter(c => helpers.cardTotal(c) > 0);
     const totalCopies = owned.reduce((s, c) => s + helpers.cardTotal(c), 0);
     const dateStr = new Date().toLocaleString('es-CL');
 
-    let out = `OMNIDEX — BÓVEDA COLECCIONISTA TCG (RESPALDO INTELIGENTE)\n`;
-    out += `Bóveda: ${activeVaultLabel || 'Local'} (${activeVaultOwnerEmail || 'sin cuenta'})\n`;
+    let out = `OMNIDEX v95 — BÓVEDA COLECCIONISTA TCG (RESPALDO INTELIGENTE)\n`;
+    out += `Entrenador: ${stateObj.profile?.nickname || activeVaultLabel || 'Local'} (${activeVaultOwnerEmail || 'sin cuenta'})\n`;
     out += `Fecha: ${dateStr}\n`;
     out += `Resumen: ${totalCopies} cartas físicas · ${owned.length} casillas únicas · Valor est.: $${helpers.totalUsd.toFixed(2)} USD\n`;
     out += `====================================================================\n\n`;
@@ -443,9 +476,11 @@ window.TCG_CLOUD = (() => {
     signInWithGoogle,
     signOut,
     loadAdminDirectory,
+    registerUserProfileInDirectory,
     createFriendVault,
     connectVault,
     disconnectVault,
+    setActiveVaultLabel,
     pushNow,
     schedulePush,
     forcePull,

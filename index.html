@@ -9,33 +9,33 @@
   <meta name="apple-mobile-web-app-title" content="OMNIDEX" />
   <title>OMNIDEX · Bóveda Coleccionista TCG</title>
 
-  <link rel="manifest" href="./manifest.json?v=94" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json?v=95" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=95" />
+  <link rel="apple-touch-icon" href="./icon-192.png?v=95" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="./styles.css?v=94" />
+  <link rel="stylesheet" href="./styles.css?v=95" />
 </head>
-<body class="pb-24 selection:bg-[#c9a24b]/30 selection:text-white">
+<body class="selection:bg-[#c9a24b]/30 selection:text-white">
 
   <!-- ======================================================================
-       PANTALLA DE ACCESO SEGURO (LOGIN CON GOOGLE · OMNIDEX)
+       PANTALLA DE ACCESO SEGURO (LOGIN CON GOOGLE · OMNIDEX v95)
        ====================================================================== -->
   <div id="auth-gate" class="fixed inset-0 z-[85] bg-[#0a0d12] flex items-center justify-center p-5">
     <div class="w-full max-w-sm panel-hero rounded-3xl p-6 text-center space-y-5">
-      <div class="mx-auto w-20 h-20 rounded-2xl overflow-hidden border border-[#c9a24b]/45 shadow-2xl shadow-[#c9a24b]/15 bg-[#111620] flex items-center justify-center">
-        <img src="./icon-192.png" alt="OMNIDEX" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+      <div class="mx-auto w-24 h-24 rounded-2xl overflow-hidden border border-[#c9a24b]/40 shadow-2xl shadow-[#c9a24b]/15 bg-[#0a0d12] flex items-center justify-center">
+        <img src="./icon-192.png?v=95" alt="OMNIDEX" class="w-full h-full object-cover" />
       </div>
 
-      <div class="space-y-1">
+      <div class="space-y-1.5">
         <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#c9a24b]/15 border border-[#c9a24b]/30 text-[10px] font-mono text-[#e0bc68] uppercase tracking-widest">
-          OMNIDEX · v94
+          OMNIDEX · v95
         </div>
         <h2 class="text-2xl font-extrabold tracking-tight text-white">Bóveda Coleccionista</h2>
-        <p class="text-xs text-slate-400">Inicia sesión con tu cuenta de Google para acceder a tu colección sincronizada en tiempo real.</p>
+        <p class="text-xs text-slate-400 leading-relaxed">Inicia sesión con tu cuenta de Google para crear o acceder a tu bóveda personal sincronizada en tiempo real.</p>
       </div>
 
       <div id="auth-loading-box" class="py-3 text-xs font-mono text-[#e0bc68]">
@@ -57,65 +57,120 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] font-mono text-slate-500">
-        Acceso privado protegido por Firebase Auth · Cada coleccionista ve únicamente su bóveda
+        Cada coleccionista crea su bóveda privada · Protegido con Firebase Auth
       </div>
     </div>
   </div>
 
   <!-- ======================================================================
-       HEADER SUPERIOR COMPACTO (OMNIDEX + RETORNO)
+       PANTALLA DE REGISTRO FORMAL DE ENTRENADOR (ONBOARDING / EDITAR PERFIL)
        ====================================================================== -->
-  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0a0d12]/90 backdrop-blur-xl">
+  <div id="onboarding-gate" class="fixed inset-0 z-[80] hidden bg-[#0a0d12]/95 backdrop-blur-xl flex items-center justify-center p-4 overflow-y-auto">
+    <form id="onboarding-form" class="w-full max-w-md panel-hero rounded-3xl p-5 sm:p-6 space-y-4 my-auto">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <img src="./icon-192.png?v=95" alt="OMNIDEX" class="w-10 h-10 rounded-xl border border-[#c9a24b]/40 bg-[#0a0d12]" />
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-widest text-[#e0bc68]">Registro de Cuenta</div>
+            <h2 id="onb-title" class="text-lg font-extrabold text-white leading-tight">Crea tu Perfil OMNIDEX</h2>
+          </div>
+        </div>
+        <button id="btn-onb-cancel" type="button" class="hidden w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="onb-nickname" class="block text-[11px] font-semibold text-slate-300 mb-1">Nombre o Nickname de coleccionista *</label>
+          <input id="onb-nickname" type="text" required maxlength="24" placeholder="Ej: DOFEAR, Matías, Marcelo..."
+            class="w-full h-11 px-3.5 rounded-xl bg-[#0d121b] border border-slate-700/90 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-[#c9a24b]" />
+        </div>
+
+        <div>
+          <label for="onb-bio" class="block text-[11px] font-semibold text-slate-300 mb-1">Meta o colección favorita <span class="text-slate-500 font-normal">(opcional)</span></label>
+          <input id="onb-bio" type="text" maxlength="60" placeholder="Ej: Buscando hits de Mega Evolution & 30th"
+            class="w-full h-10 px-3.5 rounded-xl bg-[#0d121b] border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#c9a24b]" />
+        </div>
+
+        <div>
+          <div class="text-[11px] font-semibold text-slate-300 mb-1.5">Elige tu emblema Pokémon</div>
+          <div id="onb-avatar-grid" class="grid grid-cols-4 gap-2"></div>
+        </div>
+
+        <div>
+          <div class="text-[11px] font-semibold text-slate-300 mb-1.5">Moneda principal de tu bóveda</div>
+          <div id="onb-currency-group" class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-onb-curr="USD" class="onb-curr-btn h-10 rounded-xl border text-xs font-mono font-bold transition">USD $</button>
+            <button type="button" data-onb-curr="CLP" class="onb-curr-btn h-10 rounded-xl border text-xs font-mono font-bold transition">CLP $</button>
+            <button type="button" data-onb-curr="EUR" class="onb-curr-btn h-10 rounded-xl border text-xs font-mono font-bold transition">EUR €</button>
+            <button type="button" data-onb-curr="HUF" class="onb-curr-btn h-10 rounded-xl border text-xs font-mono font-bold transition">HUF Ft</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-onb-save" type="submit"
+        class="w-full h-12 rounded-2xl bg-gradient-to-r from-[#d8b45c] to-[#b88f38] hover:brightness-110 text-[#0a0d12] font-extrabold text-sm shadow-lg shadow-[#c9a24b]/20 transition active:scale-95">
+        Guardar perfil y entrar
+      </button>
+    </form>
+  </div>
+
+  <!-- ======================================================================
+       HEADER SUPERIOR LIMPIO EN 1 SOLA FILA
+       ====================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0a0d12]/92 backdrop-blur-xl">
     <div class="max-w-6xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <!-- Botón Retorno + Marca + Estado Nube -->
-      <div class="flex items-center gap-2 min-w-0">
-        <button id="btn-header-back" type="button" title="Volver a la pantalla anterior"
+      <!-- Izquierda: Botón Volver o Logo OD Fino + Marca + Sync -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="btn-header-back" type="button" title="Volver"
           class="hidden h-9 px-2.5 rounded-xl bg-[#161c28] hover:bg-[#1e2636] border border-[#c9a24b]/45 text-[#e0bc68] text-xs font-bold flex items-center gap-1 shrink-0 transition active:scale-95">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd"/></svg>
-          <span>Retorno</span>
+          <span>Volver</span>
         </button>
 
-        <div id="brand-logo-slot" class="w-9 h-9 rounded-xl bg-[#141a26] border border-[#c9a24b]/35 flex items-center justify-center shrink-0"></div>
+        <div id="brand-logo-slot" class="w-9 h-9 rounded-xl overflow-hidden border border-[#c9a24b]/40 bg-[#0a0d12] flex items-center justify-center shrink-0">
+          <img src="./icon-192.png?v=95" alt="OMNIDEX" class="w-full h-full object-cover" />
+        </div>
+
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-100 truncate">OMNIDEX</h1>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/25 shrink-0">v94</span>
+            <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/25 shrink-0">v95</span>
           </div>
-          <button id="cloud-status-pill" type="button" class="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-200 transition">
+          <button id="cloud-status-pill" type="button" class="flex items-center gap-1.5 text-[10px] text-slate-400 hover:text-slate-200 transition">
             <span id="cloud-dot" class="cloud-dot local"></span>
-            <span id="cloud-status-text" class="truncate max-w-[130px] sm:max-w-[230px]">Conectando...</span>
+            <span id="cloud-status-text" class="truncate max-w-[130px] sm:max-w-[220px]">Conectando...</span>
           </button>
         </div>
       </div>
 
-      <!-- Acciones rápidas: Mew Dinero (Intercambio) + Pokébola Cámara (Escanear) -->
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Derecha: Cambio (Mew) + Pill Perfil / Selector de Bóveda -->
+      <div class="flex items-center gap-1.5 shrink-0">
         <button id="btn-open-trade" type="button" title="Calculadora de Intercambio"
-          class="h-10 px-2.5 sm:px-3 rounded-xl bg-[#161c28] hover:bg-[#1e2636] border border-[#c9a24b]/35 text-[#e0bc68] flex items-center gap-1.5 transition active:scale-95">
+          class="h-9 px-2.5 rounded-xl bg-[#141a26] hover:bg-[#1e2636] border border-slate-700/80 hover:border-[#c9a24b]/40 text-[#e0bc68] flex items-center gap-1.5 transition active:scale-95">
           <span id="icon-mew-money" class="flex items-center"></span>
           <span class="hidden sm:inline text-xs font-semibold">Cambio</span>
         </button>
 
-        <button id="btn-open-scanner" type="button" title="Escanear carta o caja sellada"
-          class="h-10 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#c9a24b] to-[#b08935] hover:brightness-110 text-[#0a0d12] font-bold flex items-center gap-1.5 shadow-lg shadow-[#c9a24b]/15 transition active:scale-95">
-          <span id="icon-pokeball-cam" class="flex items-center"></span>
-          <span class="text-xs sm:text-sm font-extrabold">Escanear</span>
+        <button id="btn-header-profile" type="button" title="Perfil y Bóveda activa"
+          class="h-9 pl-1.5 pr-2.5 rounded-xl bg-[#141a26] hover:bg-[#1e2636] border border-[#c9a24b]/35 flex items-center gap-1.5 max-w-[145px] sm:max-w-[200px] transition active:scale-95">
+          <span id="header-profile-avatar" class="w-6 h-6 rounded-lg bg-[#0d121b] border border-slate-700/70 flex items-center justify-center shrink-0"></span>
+          <span id="header-profile-name" class="text-xs font-bold text-slate-100 truncate">Mi Bóveda</span>
+          <svg id="header-profile-chevron" class="hidden w-3.5 h-3.5 text-[#e0bc68] shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
         </button>
       </div>
     </div>
 
-    <!-- Barra exclusiva de Administrador: Selector rápido de Bóveda (Tuya / Marcelo / Amigos) -->
-    <div id="admin-vault-bar" class="hidden border-t border-slate-800/80 bg-[#111620]/95">
+    <!-- Franja sutil SOLO visible cuando Admin está editando la bóveda de un amigo -->
+    <div id="friend-edit-banner" class="hidden border-t border-[#9d7bc4]/45 bg-[#1b142a]/95">
       <div class="max-w-6xl mx-auto px-3.5 py-1.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <span id="admin-vault-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase shrink-0 bg-[#c9a24b]/20 text-[#e0bc68] border border-[#c9a24b]/35">ADMIN</span>
-          <span id="admin-vault-hint" class="text-[11px] text-slate-300 truncate">Bóveda activa:</span>
+          <span class="px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold uppercase bg-[#9d7bc4]/25 text-[#dec7ff] border border-[#9d7bc4]/45 shrink-0">AMIGO</span>
+          <span id="friend-edit-label" class="text-[11px] font-semibold text-slate-200 truncate">Editando bóveda de amigo</span>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <select id="admin-vault-select"
-            class="h-8 px-2.5 rounded-xl bg-[#0d121b] border border-[#c9a24b]/40 text-xs font-semibold text-[#e0bc68] focus:outline-none">
-          </select>
-        </div>
+        <button id="btn-return-own-vault" type="button"
+          class="px-2.5 py-1 rounded-lg bg-[#0d121b] border border-[#9d7bc4]/50 text-[10px] font-bold text-[#dec7ff] hover:bg-[#9d7bc4]/20 shrink-0 transition">
+          Volver a la mía
+        </button>
       </div>
     </div>
   </header>
@@ -125,102 +180,72 @@
        ====================================================================== -->
   <main class="max-w-6xl mx-auto px-3.5 pt-3">
 
-    <!-- ==================== VISTA 1: CARTAS ==================== -->
-    <section id="view-cards" class="space-y-3">
-      <!-- Barra superior de controles (Grilla 2x2 / 3x3 / 4x4 + Carpeta Libre + Toggle Filtros) -->
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <div class="flex items-center gap-1 bg-[#141a26] p-1 rounded-xl border border-slate-800">
-          <button type="button" data-grid-cols="2" class="grid-col-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition">2×2</button>
-          <button type="button" data-grid-cols="3" class="grid-col-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition">3×3</button>
-          <button type="button" data-grid-cols="4" class="grid-col-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition">4×4</button>
+    <!-- ==================== VISTA 1: CARTAS (REDISEÑO LIMPIO) ==================== -->
+    <section id="view-cards" class="space-y-2.5">
+
+      <!-- Barra principal unificada: Buscador + Botón Filtros -->
+      <div id="cards-top-search-row" class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input id="card-search-input" type="search" placeholder="Buscar carta, Pokémon o #..."
+            class="w-full h-10 pl-9 pr-8 rounded-2xl bg-[#121824] border border-slate-800/90 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#c9a24b]/60 transition" />
+          <button id="btn-clear-search" type="button" title="Limpiar búsqueda"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-800 text-slate-300 text-[10px] flex items-center justify-center">✕</button>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button id="btn-toggle-binder" type="button" title="Álbum libre de 9 bolsillos por página"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700/80 bg-[#141a26] text-slate-300 hover:text-white transition">
-            Carpeta 3×3
-          </button>
-          <button id="btn-toggle-filters" type="button"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700/80 bg-[#141a26] text-slate-300 hover:text-white transition">
-            Filtros
-          </button>
-        </div>
+        <button id="btn-open-filters" type="button"
+          class="relative h-10 px-3.5 rounded-2xl bg-[#141a26] hover:bg-[#1c2434] border border-slate-700/80 text-xs font-bold text-slate-200 flex items-center gap-1.5 shrink-0 transition active:scale-95">
+          <svg class="w-4 h-4 text-[#e0bc68]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 6h16M7 12h10M10 18h4" stroke-linecap="round"/>
+          </svg>
+          <span>Filtros</span>
+          <span id="filters-active-dot" class="hidden w-2 h-2 rounded-full bg-[#e0bc68]"></span>
+        </button>
       </div>
 
-      <!-- Drawer de filtros -->
-      <div id="cards-filter-drawer" class="filter-drawer panel rounded-2xl p-3 space-y-2.5">
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="set-filter-pills"></div>
+      <!-- Cápsulas limpias en grilla adaptable (SIN scroll horizontal torpe): Todos · Jirachi Favoritos · Sets -->
+      <div id="set-filter-pills" class="flex flex-wrap items-center gap-1.5"></div>
 
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="inline-flex bg-[#0d121b] p-1 rounded-xl border border-slate-800/90">
-            <button type="button" data-own-filter="owned" class="own-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Mías</button>
-            <button type="button" data-own-filter="all" class="own-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Todas</button>
-            <button type="button" data-own-filter="hits" class="own-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Hits</button>
-          </div>
-          <span id="cards-count-badge" class="text-[11px] font-mono text-slate-400">0 cartas</span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <div class="relative flex-1">
-            <input id="card-search-input" type="search" placeholder="Buscar carta, Pokémon o #número..."
-              class="w-full h-10 pl-3.5 pr-8 rounded-xl bg-[#0d121b] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#c9a24b]/60" />
-          </div>
-
-          <div class="relative shrink-0" id="sort-menu-wrap">
-            <button id="btn-sort-menu" type="button"
-              class="h-10 px-3 rounded-xl bg-[#161c28] hover:bg-[#1e2636] border border-slate-700/80 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
-              <span id="sort-menu-label"># Número</span>
-              <svg class="w-3.5 h-3.5 text-[#e0bc68]" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
-            </button>
-
-            <div id="sort-popover" class="sort-popover hidden">
-              <div class="px-2.5 py-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-400">Ordenar cartas</div>
-              <button type="button" data-sort="num" class="sort-opt w-full text-left px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between hover:bg-white/5 transition">
-                <span># Número de set</span><span class="sort-check text-[#e0bc68]"></span>
-              </button>
-              <button type="button" data-sort="value" class="sort-opt w-full text-left px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between hover:bg-white/5 transition">
-                <span>Mayor valor ($)</span><span class="sort-check text-[#e0bc68]"></span>
-              </button>
-              <button type="button" data-sort="hits" class="sort-opt w-full text-left px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between hover:bg-white/5 transition">
-                <span>Hits primero</span><span class="sort-check text-[#e0bc68]"></span>
-              </button>
-              <button type="button" data-sort="dupes" class="sort-opt w-full text-left px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between hover:bg-white/5 transition">
-                <span>Repetidas (x2+)</span><span class="sort-check text-[#e0bc68]"></span>
-              </button>
-            </div>
-          </div>
-        </div>
+      <!-- Micro barra de estado y resumen rápido -->
+      <div id="cards-meta-bar" class="flex items-center justify-between gap-2 px-0.5 pt-0.5">
+        <button id="quick-filter-summary" type="button"
+          class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-[#e0bc68] transition">
+          <span id="quick-filter-summary-text">Mías · # Número · 3×3</span>
+          <svg class="w-3 h-3 text-slate-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <span id="cards-count-badge" class="text-[11px] font-mono text-slate-400 shrink-0">0 cartas</span>
       </div>
 
-      <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
-        <span id="cards-interaction-hint">1 toque: ficha y precios · Mantén apretado: carta en HD</span>
-        <span id="active-set-subtitle" class="font-mono text-slate-400 truncate max-w-[45%]"></span>
-      </div>
-
+      <!-- Grilla principal de cartas -->
       <div id="cards-grid-container" class="cards-grid cols-3"></div>
 
-      <!-- Modo Carpeta Libre 3x3 -->
+      <!-- Modo Carpeta Favoritos (Álbum 3×3 con Jirachi) -->
       <div id="binder-view-container" class="hidden space-y-3">
-        <div class="panel rounded-2xl p-3 space-y-2.5">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <div class="text-xs font-bold text-slate-100">Mi Carpeta Libre (9 bolsillos)</div>
-              <div class="text-[11px] text-slate-400">Toca cualquier espacio <span class="text-[#e0bc68] font-bold">+</span> para colocar una carta · Mantén apretado para verla en HD</div>
+        <div class="panel rounded-2xl p-3.5 space-y-2.5 border-[#c9a24b]/25">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div id="binder-jirachi-badge" class="w-9 h-9 rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/35 flex items-center justify-center shrink-0"></div>
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-white truncate">Carpeta Favoritos</div>
+                <div class="text-[11px] text-slate-400 truncate">Toca <span class="text-[#e0bc68] font-bold">+</span> para colocar una carta · Mantén apretado para HD</div>
+              </div>
             </div>
             <button id="btn-binder-autofill" type="button"
-              class="px-3 py-1.5 rounded-xl bg-[#4f9d7a]/15 border border-[#4f9d7a]/40 text-[#7cd4aa] text-xs font-semibold hover:bg-[#4f9d7a]/25 transition">
-              Auto-llenar Top
+              class="px-3 py-1.5 rounded-xl bg-[#4f9d7a]/15 border border-[#4f9d7a]/40 text-[#7cd4aa] text-[11px] font-bold hover:bg-[#4f9d7a]/25 shrink-0 transition">
+              Auto Top
             </button>
           </div>
-          <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-800/80">
-            <div class="flex items-center gap-2">
-              <button id="btn-binder-prev" type="button" class="px-3 py-1.5 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">←</button>
-              <span id="binder-page-label" class="text-xs font-mono font-bold text-[#e0bc68]">Página 1 / 1</span>
-              <button id="btn-binder-next" type="button" class="px-3 py-1.5 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">→</button>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-binder-prev" type="button" class="w-8 h-8 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">←</button>
+              <span id="binder-page-label" class="text-xs font-mono font-bold text-[#e0bc68] px-1">Pág. 1 / 1</span>
+              <button id="btn-binder-next" type="button" class="w-8 h-8 rounded-xl bg-[#0d121b] border border-slate-700 text-xs font-bold hover:border-[#c9a24b]">→</button>
             </div>
-            <div class="flex items-center gap-2">
-              <button id="btn-binder-add-page" type="button" class="px-3 py-1.5 rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-semibold">+ Página</button>
-              <button id="btn-binder-del-page" type="button" class="px-3 py-1.5 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-xs font-semibold">Borrar pág.</button>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-binder-add-page" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#c9a24b]/15 border border-[#c9a24b]/40 text-[#e0bc68] text-[11px] font-bold">+ Página</button>
+              <button id="btn-binder-del-page" type="button" class="px-2.5 py-1.5 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 text-[11px] font-semibold">Limpiar</button>
             </div>
           </div>
         </div>
@@ -230,31 +255,42 @@
 
     <!-- ==================== VISTA 2: BÓVEDA ==================== -->
     <section id="view-vault" class="hidden space-y-4">
-      <div class="panel-hero rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="panel-hero rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex items-start justify-between gap-3">
-          <div>
-            <p id="vault-owner-title" class="text-[11px] font-mono uppercase tracking-widest text-[#e0bc68]">OMNIDEX · Bóveda</p>
-            <h2 id="vault-total-usd" class="text-3xl sm:text-4xl font-extrabold font-mono text-white mt-1">$0.00</h2>
-            <p id="vault-total-multi" class="text-xs font-mono text-slate-400 mt-0.5">0 € · 0 Ft · $0 CLP</p>
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="vault-trainer-avatar" class="w-12 h-12 rounded-2xl bg-[#0d121b] border border-[#c9a24b]/45 flex items-center justify-center shrink-0"></div>
+            <div class="min-w-0">
+              <p id="vault-owner-title" class="text-[11px] font-mono uppercase tracking-wider text-[#e0bc68] truncate">OMNIDEX · Coleccionista</p>
+              <h2 id="vault-total-usd" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-0.5 truncate">$0.00</h2>
+              <p id="vault-total-multi" class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">0 € · 0 Ft · $0 CLP</p>
+            </div>
           </div>
-          <button id="btn-vault-sync-prices" type="button"
-            class="px-3 py-2 rounded-xl bg-[#161c28]/90 hover:bg-[#1e2636] border border-[#c9a24b]/35 text-[11px] font-semibold text-[#e0bc68] transition">
-            Actualizar precios
-          </button>
+          <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+            <button id="btn-open-trainer-card" type="button"
+              class="px-3 py-1.5 rounded-xl bg-[#c9a24b]/18 hover:bg-[#c9a24b]/28 border border-[#c9a24b]/45 text-[11px] font-bold text-[#e0bc68] transition">
+              Tarjeta
+            </button>
+            <button id="btn-vault-sync-prices" type="button"
+              class="px-3 py-1.5 rounded-xl bg-[#161c28]/90 hover:bg-[#1e2636] border border-slate-700/80 text-[11px] font-semibold text-slate-200 transition">
+              ↻ Precios
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/70">
-          <div class="bg-[#0d121b]/70 rounded-xl p-2.5 border border-slate-800/80">
-            <div class="text-[10px] text-slate-400 uppercase font-mono">Cartas físicas</div>
+        <p id="vault-owner-bio" class="hidden text-xs text-slate-300 bg-[#0d121b]/60 border border-slate-800/80 rounded-xl px-3 py-2"></p>
+
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/70">
+          <div class="bg-[#0d121b]/70 rounded-2xl p-2.5 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400 uppercase font-mono">Cartas</div>
             <div id="vault-stat-copies" class="text-lg font-extrabold font-mono text-slate-100 mt-0.5">0</div>
           </div>
-          <div class="bg-[#0d121b]/70 rounded-xl p-2.5 border border-slate-800/80">
-            <div class="text-[10px] text-slate-400 uppercase font-mono">Hits / Promos</div>
+          <div class="bg-[#0d121b]/70 rounded-2xl p-2.5 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400 uppercase font-mono">Hits / Promo</div>
             <div id="vault-stat-hits" class="text-lg font-extrabold font-mono text-[#e0bc68] mt-0.5">0</div>
           </div>
-          <div class="bg-[#0d121b]/70 rounded-xl p-2.5 border border-slate-800/80">
-            <div class="text-[10px] text-slate-400 uppercase font-mono">Invertido Cajas</div>
-            <div id="vault-stat-spent" class="text-sm sm:text-base font-extrabold font-mono text-slate-100 mt-1">0 Ft</div>
+          <div class="bg-[#0d121b]/70 rounded-2xl p-2.5 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400 uppercase font-mono">En Cajas</div>
+            <div id="vault-stat-spent" class="text-sm sm:text-base font-extrabold font-mono text-slate-100 mt-1 truncate">0 Ft</div>
           </div>
         </div>
       </div>
@@ -263,10 +299,10 @@
       <div class="space-y-2.5">
         <div class="flex items-center justify-between px-0.5">
           <div>
-            <h3 class="text-sm font-bold text-slate-100">Top 10 Joyas de tu Carpeta</h3>
-            <p class="text-[11px] text-slate-400">Tus 10 cartas más valiosas ordenadas de mayor a menor</p>
+            <h3 class="text-sm font-bold text-slate-100">Top 10 Joyas de tu Bóveda</h3>
+            <p class="text-[11px] text-slate-400">Tus cartas más valiosas ordenadas de mayor a menor</p>
           </div>
-          <span class="text-[10px] font-mono px-2 py-1 rounded-lg bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/30">TOP 10</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-[#c9a24b]/15 text-[#e0bc68] border border-[#c9a24b]/30">TOP 10</span>
         </div>
         <div id="vault-top10-carousel" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
       </div>
@@ -276,7 +312,7 @@
         <div class="flex items-center justify-between gap-2 px-0.5">
           <div>
             <h3 class="text-sm font-bold text-slate-100">Mis Colecciones</h3>
-            <p class="text-[11px] text-slate-400">Solo se muestran tus colecciones activas · Toca un grupo para minimizar</p>
+            <p class="text-[11px] text-slate-400">Toca un grupo para minimizar o abrir sus cartas</p>
           </div>
           <div class="flex items-center gap-1.5">
             <button id="btn-toggle-all-accordions" type="button"
@@ -285,7 +321,7 @@
             </button>
             <button id="btn-open-add-set" type="button" title="Agregar colección"
               class="h-8 px-3 rounded-xl bg-[#c9a24b] hover:brightness-110 text-[#0a0d12] text-xs font-extrabold flex items-center gap-1 transition">
-              <span>+</span><span>Colección</span>
+              <span>+</span><span>Set</span>
             </button>
           </div>
         </div>
@@ -296,7 +332,7 @@
 
     <!-- ==================== VISTA 3: CAJAS ==================== -->
     <section id="view-boxes" class="hidden space-y-4">
-      <div class="panel-hero rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+      <div class="panel-hero rounded-3xl p-4 flex items-center justify-between gap-3 flex-wrap">
         <div>
           <p class="text-[11px] font-mono uppercase tracking-widest text-[#e0bc68]">Registro de Compras y Sellados</p>
           <h2 id="boxes-total-ft" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-0.5">0 Ft</h2>
@@ -319,50 +355,52 @@
 
     <!-- ==================== VISTA 4: AJUSTES ==================== -->
     <section id="view-settings" class="hidden space-y-4">
-      <!-- Cuenta Google Activa y Sincronización -->
+      <!-- Perfil de Entrenador y Cuenta Google -->
       <div class="panel rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <img id="settings-user-avatar" src="./icon-192.png" alt="Usuario" class="w-11 h-11 rounded-full border border-[#c9a24b]/45 object-cover shrink-0" />
+            <div id="settings-trainer-avatar" class="w-12 h-12 rounded-2xl bg-[#0d121b] border border-[#c9a24b]/45 flex items-center justify-center shrink-0"></div>
             <div class="min-w-0">
-              <div id="settings-user-name" class="text-sm font-bold text-white truncate">Sin sesión</div>
+              <div id="settings-user-name" class="text-sm font-extrabold text-white truncate">Sin sesión</div>
               <div id="settings-user-email" class="text-[11px] font-mono text-slate-400 truncate"></div>
+              <div id="settings-user-currency" class="text-[10px] font-mono text-[#e0bc68] mt-0.5">Moneda: USD</div>
             </div>
           </div>
           <span id="settings-cloud-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 shrink-0">Local</span>
         </div>
 
         <div class="flex flex-wrap gap-2 pt-1">
-          <button id="btn-cloud-push" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Guardar en nube</button>
+          <button id="btn-edit-profile" type="button" class="px-3.5 py-2 rounded-xl bg-[#c9a24b]/18 border border-[#c9a24b]/45 text-[#e0bc68] text-xs font-bold">Editar perfil</button>
+          <button id="btn-cloud-push" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Guardar nube</button>
           <button id="btn-cloud-pull" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-200">Recargar nube</button>
-          <button id="btn-install-pwa" type="button" class="hidden px-3.5 py-2 rounded-xl bg-[#4f9d7a]/20 border border-[#4f9d7a]/50 text-[#7cd4aa] text-xs font-extrabold">Instalar App OMNIDEX</button>
+          <button id="btn-install-pwa" type="button" class="hidden px-3.5 py-2 rounded-xl bg-[#4f9d7a]/20 border border-[#4f9d7a]/50 text-[#7cd4aa] text-xs font-extrabold">Instalar App</button>
           <button id="btn-google-logout" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Cerrar sesión</button>
         </div>
       </div>
 
-      <!-- Panel Exclusivo de Administrador: Gestión de Bóvedas de Amigos -->
+      <!-- Panel Exclusivo de Administrador: Bóvedas de Amigos -->
       <div id="settings-admin-panel" class="hidden panel rounded-2xl p-4 space-y-3 border-[#c9a24b]/35">
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-sm font-bold text-[#e0bc68]">Panel Administrador · Bóvedas de Amigos</h3>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#e0bc68]">Panel Administrador · Coleccionistas</h3>
+            <p class="text-[11px] text-slate-400">Cualquier amigo que entre con Google aparece aquí automáticamente. También puedes pre-crear bóvedas.</p>
           </div>
-          <p class="text-[11px] text-slate-400">Agrega amigos con su Gmail, cambia a su bóveda para escanear sus cartas y ellos las verán al instante desde Chile.</p>
+          <button id="btn-admin-refresh-dir" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#161c28] border border-slate-700 text-[11px] font-semibold text-slate-200 shrink-0">↻ Lista</button>
         </div>
 
         <div id="admin-vaults-list" class="space-y-1.5"></div>
 
         <form id="admin-add-friend-form" class="pt-2 border-t border-slate-800 space-y-2">
-          <div class="text-[11px] font-mono uppercase text-slate-400">Crear bóveda para un amigo nuevo</div>
+          <div class="text-[11px] font-mono uppercase text-slate-400">Pre-crear bóveda para un amigo (opcional)</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="friend-name-input" type="text" required placeholder="Nombre (ej: Bóveda de Diego)"
+            <input id="friend-name-input" type="text" required placeholder="Nombre o Nick (ej: Diego)"
               class="h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-[#c9a24b]" />
             <input id="friend-email-input" type="email" required placeholder="correo@gmail.com"
               class="h-10 px-3 rounded-xl bg-[#0d121b] border border-slate-800 text-xs font-mono text-slate-100 focus:outline-none focus:border-[#c9a24b]" />
           </div>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">+ Crear bóveda autorizada</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">+ Crear bóveda</button>
         </form>
 
-        <!-- Migración opcional de bóveda antigua v91-v93 -->
         <div class="pt-2 border-t border-slate-800 space-y-1.5">
           <div class="text-[10px] font-mono uppercase text-slate-500">Importar desde bóveda v91–v93 anterior (opcional)</div>
           <div class="flex gap-2">
@@ -393,7 +431,8 @@
             <h3 class="text-sm font-bold text-slate-100">Precios en Vivo (3 Mercados)</h3>
             <p id="settings-price-sync-info" class="text-[11px] text-slate-400">TCGplayer · Cardmarket · Referencia eBay</p>
           </div>
-          <button id="btn-settings-sync-prices" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-bold">Sincronizar</button>
+          <button id="btn-settings-sync-prices" type="button"
+            class="px-3 py-2 rounded-xl bg-[#161c28] border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-bold">Sincronizar</button>
         </div>
       </div>
 
@@ -401,43 +440,187 @@
       <div class="panel rounded-2xl p-4 space-y-3">
         <div>
           <h3 class="text-sm font-bold text-slate-100">Respaldo Inteligente (.TXT)</h3>
-          <p class="text-[11px] text-slate-400">Un solo archivo legible que puedes guardar en Google Drive y usar para restaurar la bóveda activa</p>
+          <p class="text-[11px] text-slate-400">Descarga o restaura toda la bóveda activa en un solo archivo legible</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button id="btn-export-txt" type="button" class="px-3.5 py-2 rounded-xl bg-[#161c28] border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-bold">Descargar Respaldo .TXT</button>
+          <button id="btn-export-txt" type="button" class="px-3.5 py-2 rounded-xl bg-[#161c28] border border-[#c9a24b]/40 text-[#e0bc68] text-xs font-bold">Descargar .TXT</button>
           <label class="px-3.5 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-slate-200 text-xs font-semibold cursor-pointer hover:bg-[#1e2636]">
-            Restaurar desde .TXT
+            Restaurar .TXT
             <input id="input-import-txt" type="file" accept=".txt,text/plain" class="hidden" />
           </label>
-          <button id="btn-reset-app" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Restablecer bóveda</button>
+          <button id="btn-reset-app" type="button" class="px-3 py-2 rounded-xl bg-red-950/40 border border-red-900/50 text-xs font-semibold text-red-300">Restablecer</button>
         </div>
       </div>
     </section>
   </main>
 
   <!-- ======================================================================
-       NAVEGACIÓN INFERIOR (4 PESTAÑAS LIMPIAS)
+       DOCK INFERIOR DE 5 BOTONES (ESCANEAR AL CENTRO PARA EL PULGAR)
        ====================================================================== -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 border-t border-slate-800/90 bg-[#0a0d12]/95 backdrop-blur-xl">
-    <div class="max-w-xl mx-auto grid grid-cols-4 h-16 px-2">
-      <button type="button" data-tab="cards" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+  <nav class="bottom-dock fixed bottom-0 inset-x-0 z-40 border-t border-slate-800/90">
+    <div class="max-w-xl mx-auto grid grid-cols-5 items-center h-16 px-1.5">
+      <button type="button" data-tab="cards" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 12h8M8 16h5"/></svg>
         <span>Cartas</span>
       </button>
-      <button type="button" data-tab="vault" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+
+      <button type="button" data-tab="vault" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l8 4v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V7l8-4z"/><circle cx="12" cy="12" r="2.5"/></svg>
         <span>Bóveda</span>
       </button>
-      <button type="button" data-tab="boxes" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+
+      <!-- Botón Central Elevado: Escanear -->
+      <div class="flex flex-col items-center justify-center">
+        <button id="btn-open-scanner" type="button" title="Escanear carta o caja"
+          class="scan-fab-btn flex items-center justify-center">
+          <span id="icon-pokeball-cam" class="flex items-center justify-center"></span>
+        </button>
+        <span class="text-[9px] font-bold text-[#e0bc68] mt-0.5 tracking-wide">Escanear</span>
+      </div>
+
+      <button type="button" data-tab="boxes" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
         <span>Cajas</span>
       </button>
-      <button type="button" data-tab="settings" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition">
+
+      <button type="button" data-tab="settings" class="nav-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 110 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
         <span>Ajustes</span>
       </button>
     </div>
   </nav>
+
+  <!-- ======================================================================
+       BOTTOM SHEET DE FILTROS Y VISTA
+       ====================================================================== -->
+  <div id="modal-filters" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sheet-panel w-full sm:max-w-md max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/30 p-5 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Filtros y Vista</h3>
+          <p class="text-[11px] text-slate-400">Personaliza cómo exploras tus cartas</p>
+        </div>
+        <button id="btn-close-filters" type="button" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Tamaño de grilla</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-grid-cols="2" class="grid-col-btn h-10 rounded-xl border text-xs font-mono font-bold transition">2×2</button>
+          <button type="button" data-grid-cols="3" class="grid-col-btn h-10 rounded-xl border text-xs font-mono font-bold transition">3×3</button>
+          <button type="button" data-grid-cols="4" class="grid-col-btn h-10 rounded-xl border text-xs font-mono font-bold transition">4×4</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Mostrar cartas</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-own-filter="owned" class="own-filter-btn h-10 rounded-xl border text-xs font-bold transition">Mías</button>
+          <button type="button" data-own-filter="all" class="own-filter-btn h-10 rounded-xl border text-xs font-bold transition">Todas</button>
+          <button type="button" data-own-filter="hits" class="own-filter-btn h-10 rounded-xl border text-xs font-bold transition">Solo Hits</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Ordenar por</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-sort="num" class="sort-opt h-10 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition">
+            <span># Número</span><span class="sort-check text-[#e0bc68]"></span>
+          </button>
+          <button type="button" data-sort="value" class="sort-opt h-10 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition">
+            <span>Mayor valor $</span><span class="sort-check text-[#e0bc68]"></span>
+          </button>
+          <button type="button" data-sort="hits" class="sort-opt h-10 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition">
+            <span>Hits primero</span><span class="sort-check text-[#e0bc68]"></span>
+          </button>
+          <button type="button" data-sort="dupes" class="sort-opt h-10 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition">
+            <span>Repetidas ×2+</span><span class="sort-check text-[#e0bc68]"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-2 border-t border-slate-800">
+        <button id="btn-reset-filters" type="button"
+          class="flex-1 h-11 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-bold text-slate-300">
+          Restablecer
+        </button>
+        <button id="btn-apply-filters" type="button"
+          class="flex-1 h-11 rounded-xl bg-[#c9a24b] text-[#0a0d12] text-xs font-extrabold">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL SELECTOR DE BÓVEDA (ADMIN)
+       ====================================================================== -->
+  <div id="modal-vault-switcher" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sheet-panel w-full sm:max-w-md max-h-[82vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-mono uppercase text-[#e0bc68]">Administrador</div>
+          <h3 class="text-base font-extrabold text-white">Cambiar de Bóveda</h3>
+        </div>
+        <button id="btn-close-vault-switcher" type="button" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="vault-switcher-list" class="space-y-2"></div>
+      <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+        <button id="btn-switcher-refresh" type="button" class="px-3 py-2 rounded-xl bg-[#161c28] border border-slate-700 text-xs font-semibold text-slate-300">↻ Actualizar</button>
+        <button id="btn-switcher-manage" type="button" class="px-3.5 py-2 rounded-xl bg-[#c9a24b]/20 border border-[#c9a24b]/45 text-[#e0bc68] text-xs font-bold">Gestionar en Ajustes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL TARJETA DE ENTRENADOR COMPARTIBLE
+       ====================================================================== -->
+  <div id="modal-trainer-card" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm space-y-3">
+      <div class="trainer-card-surface rounded-3xl p-5 space-y-4 relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <img src="./icon-192.png?v=95" alt="OMNIDEX" class="w-7 h-7 rounded-lg border border-[#c9a24b]/45 bg-[#0a0d12]" />
+            <span class="text-xs font-extrabold tracking-widest text-[#e0bc68] font-mono">OMNIDEX ID</span>
+          </div>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#4f9d7a]/15 border border-[#4f9d7a]/40 text-[#7cd4aa]">VERIFICADO</span>
+        </div>
+
+        <div class="flex items-center gap-3.5">
+          <div id="tcard-avatar" class="w-16 h-16 rounded-2xl bg-[#0a0d12]/80 border border-[#c9a24b]/50 flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0">
+            <h3 id="tcard-nickname" class="text-xl font-extrabold text-white truncate">Coleccionista</h3>
+            <p id="tcard-bio" class="text-[11px] text-slate-300 mt-0.5"></p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-2xl bg-[#0a0d12]/70 border border-slate-800/90 p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">Cartas</div>
+            <div id="tcard-copies" class="text-base font-extrabold font-mono text-white">0</div>
+          </div>
+          <div class="rounded-2xl bg-[#0a0d12]/70 border border-slate-800/90 p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">Hits</div>
+            <div id="tcard-hits" class="text-base font-extrabold font-mono text-[#e0bc68]">0</div>
+          </div>
+          <div class="rounded-2xl bg-[#0a0d12]/70 border border-slate-800/90 p-2">
+            <div class="text-[9px] font-mono uppercase text-slate-400">Valor</div>
+            <div id="tcard-value" class="text-xs font-extrabold font-mono text-[#7cd4aa] mt-1 truncate">$0</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Top 3 Joyas</div>
+          <div id="tcard-top3" class="grid grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 px-1">
+        <span class="text-[11px] text-slate-400">Saca captura para compartir</span>
+        <button id="btn-close-trainer-card" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ======================================================================
        OVERLAY VISTA AMPLIADA ULTRA HD (LONG PRESS)
@@ -456,7 +639,7 @@
        MODAL 1: INSPECTOR 3D DE CARTA
        ====================================================================== -->
   <div id="modal-inspector" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-slate-700/80 shadow-2xl p-4 sm:p-5 space-y-4">
+    <div class="sheet-panel w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-slate-700/80 shadow-2xl p-4 sm:p-5 space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <div id="insp-set-tag" class="text-[11px] font-mono text-[#e0bc68]"></div>
@@ -478,8 +661,8 @@
               Subir foto propia
               <input id="insp-photo-upload" type="file" accept="image/*" class="hidden" />
             </label>
-            <button id="btn-insp-grade-ai" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#161c28] border border-[#c9a24b]/35 text-[11px] font-semibold text-[#e0bc68]">Evaluar estado IA</button>
-            <button id="btn-insp-to-binder" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#161c28] border border-slate-700 text-[11px] font-semibold text-slate-200">+ Carpeta 3×3</button>
+            <button id="btn-insp-grade-ai" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#161c28] border border-[#c9a24b]/35 text-[11px] font-semibold text-[#e0bc68]">Evaluar IA</button>
+            <button id="btn-insp-to-binder" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#161c28] border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1 transition"></button>
           </div>
           <div id="insp-ai-grade-box" class="hidden w-full rounded-xl bg-[#0d121b] border border-[#c9a24b]/30 p-2.5 text-[11px] text-slate-300 space-y-1"></div>
         </div>
@@ -545,7 +728,7 @@
        MODAL 2: ESCÁNER IA (CARTA + CAJA SELLADA + ALTA RÁPIDA)
        ====================================================================== -->
   <div id="modal-scanner" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 shadow-2xl p-4 sm:p-5 space-y-4">
+    <div class="sheet-panel w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 shadow-2xl p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-white">Escáner Inteligente IA</h3>
@@ -631,7 +814,7 @@
        MODAL 3: AGREGAR COLECCIÓN (+)
        ====================================================================== -->
   <div id="modal-add-set" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-slate-700/80 p-4 sm:p-5 space-y-4">
+    <div class="sheet-panel w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-slate-700/80 p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-white">Agregar Colección</h3>
@@ -670,7 +853,7 @@
        MODAL 4: CALCULADORA DE INTERCAMBIO (MEW DINERO)
        ====================================================================== -->
   <div id="modal-trade" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 p-4 sm:p-5 space-y-4">
+    <div class="sheet-panel w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <span id="trade-header-icon"></span>
@@ -720,7 +903,7 @@
        MODAL 5: AGREGAR / EDITAR CAJA
        ====================================================================== -->
   <div id="modal-box" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <form id="box-form" class="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-slate-700 p-5 space-y-3">
+    <form id="box-form" class="sheet-panel w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-slate-700 p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-extrabold text-white">Agregar Caja o Producto</h3>
         <button id="btn-close-box" type="button" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
@@ -740,13 +923,13 @@
   </div>
 
   <!-- ======================================================================
-       MODAL 6: SELECTOR DE CARTA PARA CARPETA 3×3
+       MODAL 6: SELECTOR DE CARTA PARA CARPETA FAVORITOS
        ====================================================================== -->
   <div id="modal-binder-picker" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 p-4 sm:p-5 space-y-3">
+    <div class="sheet-panel w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-[#c9a24b]/35 p-4 sm:p-5 space-y-3">
       <div class="flex items-center justify-between shrink-0">
         <div>
-          <h3 id="binder-picker-title" class="text-base font-extrabold text-white">Elegir carta para el espacio</h3>
+          <h3 id="binder-picker-title" class="text-base font-extrabold text-white">Elegir carta favorita</h3>
           <p class="text-[11px] text-slate-400">Toca cualquiera de tus cartas para colocarla en este bolsillo</p>
         </div>
         <button id="btn-close-binder-picker" type="button" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
@@ -758,12 +941,12 @@
   </div>
 
   <!-- Toast flotante -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[95] hidden px-4 py-2 rounded-full bg-[#161c28] border border-[#c9a24b]/50 text-xs font-semibold text-slate-100 shadow-2xl"></div>
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[96] hidden px-4 py-2 rounded-full bg-[#161c28] border border-[#c9a24b]/50 text-xs font-semibold text-slate-100 shadow-2xl whitespace-nowrap"></div>
 
-  <!-- Scripts Modulares OMNIDEX v94 -->
-  <script src="./data.js?v=94"></script>
-  <script src="./cloud.js?v=94"></script>
-  <script src="./engines.js?v=94"></script>
-  <script src="./app.js?v=94"></script>
+  <!-- Scripts Modulares OMNIDEX v95 -->
+  <script src="./data.js?v=95"></script>
+  <script src="./cloud.js?v=95"></script>
+  <script src="./engines.js?v=95"></script>
+  <script src="./app.js?v=95"></script>
 </body>
 </html>

@@ -71,7 +71,7 @@ window.TCG_DATA = (() => {
   ];
 
   // Solo las colecciones que realmente tienes al inicio
-  const DEFAULT_ACTIVE_SETS = ['MEP30', '30BINDER', 'MEG', 'PFL', 'MEP', 'MEE'];
+  const DEFAULT_ACTIVE_SETS = ['MEP30', 'MEG', 'PFL', 'MEP', 'MEE'];
 
   const GROUP_META = {
     '30th':   { title: '30th Celebration', icon: 'pikachu' },
@@ -361,6 +361,27 @@ window.TCG_DATA = (() => {
         <polygon points="19.5,8.5 12.2,19 17.6,19 16.5,27.5 23.8,17 18.4,17" fill="#e0bc68"/>
       </svg>`,
 
+    // Jirachi — Pokémon Estrella de los Deseos (Carpeta Favoritos y Avatar)
+    jirachi: (cls = 'w-5 h-5') => `
+      <svg class="${cls}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 3.5L21.9 11.6L30.8 12.2L24.2 18.2L26.2 27L18 22.8L9.8 27L11.8 18.2L5.2 12.2L14.1 11.6L18 3.5Z" fill="rgba(224,188,104,0.2)" stroke="#e0bc68" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="18" cy="18.2" r="5.3" fill="#111620" stroke="#eef2f7" stroke-width="1.35"/>
+        <circle cx="16.1" cy="17.8" r="1" fill="#eef2f7"/>
+        <circle cx="19.9" cy="17.8" r="1" fill="#eef2f7"/>
+        <path d="M16.8 20.1C17.4 20.7 18.6 20.7 19.2 20.1" stroke="#e0bc68" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M9.6 13.8L7.2 17.6M26.4 13.8L28.8 17.6" stroke="#5b8fb9" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M18 26.8V31.5" stroke="#e0bc68" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+      </svg>`,
+
+    // Gengar (Avatar coleccionista)
+    gengar: (cls = 'w-6 h-6') => `
+      <svg class="${cls}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M7.5 14.5L6.5 5.5L13.5 10.5L16 8L18 10.2L20 8L22.5 10.5L29.5 5.5L28.5 14.5C30.3 17.4 30.4 21.8 28.2 25.4C25.8 29.2 22.2 30.5 18 30.5C13.8 30.5 10.2 29.2 7.8 25.4C5.6 21.8 5.7 17.4 7.5 14.5Z" fill="rgba(157,123,196,0.22)" stroke="#b898df" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M11.8 16.5L16.2 19L12.6 19.4L11.8 16.5ZM24.2 16.5L19.8 19L23.4 19.4L24.2 16.5Z" fill="#d96b6b"/>
+        <path d="M11.5 23.2C14.8 25.8 21.2 25.8 24.5 23.2" stroke="#eef2f7" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M14.5 24.4V25.5M18 24.9V26M21.5 24.4V25.5" stroke="#eef2f7" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>`,
+
     // Pokébola sobria (Sets generales / externos)
     pokeball: (cls = 'w-6 h-6') => `
       <svg class="${cls}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -377,6 +398,17 @@ window.TCG_DATA = (() => {
     return fn(cls);
   }
 
+  const TRAINER_AVATARS = [
+    { id: 'jirachi',        label: 'Jirachi' },
+    { id: 'pikachu',        label: 'Pikachu' },
+    { id: 'mewMoney',       label: 'Mew' },
+    { id: 'gengar',         label: 'Gengar' },
+    { id: 'megaCharizardX', label: 'Charizard X' },
+    { id: 'megaLucario',    label: 'Lucario' },
+    { id: 'megaRayquaza',   label: 'Rayquaza' },
+    { id: 'ditto',          label: 'Ditto' }
+  ];
+
   return {
     RATE_EUR,
     RATE_CLP,
@@ -389,6 +421,7 @@ window.TCG_DATA = (() => {
     mkCard,
     buildInitialCards,
     INITIAL_BOXES,
+    TRAINER_AVATARS,
     getIcon
   };
 })();

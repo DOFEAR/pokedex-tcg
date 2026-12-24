@@ -1,5 +1,5 @@
 /* ==========================================================================
-   POKÉDEX TCG — BÓVEDA COLECCIONISTA v91 (Obsidian Slate & Burnished Brass)
+   OMNIDEX v95 — Bóveda Coleccionista TCG (Obsidian Slate & Burnished Brass)
    ========================================================================== */
 :root {
   --bg-deep: #0a0d12;
@@ -43,13 +43,11 @@ body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
   min-height: 100vh;
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
 
-.font-mono {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-}
+.font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
 
-/* Scrollbars limpias */
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: var(--bg-deep); }
 ::-webkit-scrollbar-thumb { background: #263144; border-radius: 999px; }
@@ -57,9 +55,8 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* Superficies */
 .panel {
-  background: linear-gradient(180deg, rgba(25, 32, 46, 0.92) 0%, rgba(17, 22, 32, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(24, 31, 45, 0.92) 0%, rgba(16, 21, 31, 0.96) 100%);
   border: 1px solid var(--border-subtle);
 }
 
@@ -72,40 +69,54 @@ body {
   box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.72);
 }
 
-/* Barra de filtros desplegable al deslizar */
-.filter-drawer {
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, max-height 0.26s ease;
-  will-change: transform, opacity;
-}
-.filter-drawer.drawer-hidden {
-  opacity: 0;
-  pointer-events: none;
-  max-height: 0;
-  overflow: hidden;
-  transform: translateY(-10px);
-  margin-bottom: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  border-color: transparent !important;
+.trainer-card-surface {
+  background:
+    radial-gradient(circle at 85% 15%, rgba(224, 188, 104, 0.22), transparent 46%),
+    radial-gradient(circle at 15% 88%, rgba(91, 143, 185, 0.16), transparent 48%),
+    linear-gradient(145deg, #171e2d 0%, #0d121c 58%, #141925 100%);
+  border: 1px solid rgba(224, 188, 104, 0.42);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+/* Dock inferior de 5 botones + FAB central de Escaneo */
+.bottom-dock {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: linear-gradient(180deg, rgba(12, 16, 24, 0.92) 0%, rgba(10, 13, 18, 0.98) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.scan-fab-btn {
+  width: 56px;
+  height: 56px;
+  margin-top: -22px;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #e7c572 0%, #c9a24b 55%, #a88230 100%);
+  color: #0a0d12;
+  border: 4px solid #0a0d12;
+  box-shadow:
+    0 10px 24px -4px rgba(201, 162, 75, 0.44),
+    0 0 0 1px rgba(224, 188, 104, 0.48);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+}
+.scan-fab-btn:hover { filter: brightness(1.08); }
+.scan-fab-btn:active { transform: scale(0.92); }
+
+/* Animación Bottom Sheet */
+.sheet-panel { animation: sheetUp 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes sheetUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.pill-set { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease; }
+.pill-set:active { transform: scale(0.96); }
+
 /* Grillas dinámicas 2x2 · 3x3 · 4x4 */
-.cards-grid {
-  display: grid;
-  width: 100%;
-}
-.cards-grid.cols-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
-}
-.cards-grid.cols-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-.cards-grid.cols-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.45rem;
-}
+.cards-grid { display: grid; width: 100%; }
+.cards-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+.cards-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; }
+.cards-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
 
 @media (min-width: 768px) {
   .cards-grid.cols-2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
@@ -113,10 +124,7 @@ body {
   .cards-grid.cols-4 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
 }
 
-/* Proporción oficial de carta 63:88 + protección Long-Press en Android */
-.card-aspect {
-  aspect-ratio: 63 / 88;
-}
+.card-aspect { aspect-ratio: 63 / 88; }
 
 .card-press-zone {
   position: relative;
@@ -126,14 +134,8 @@ body {
   touch-action: pan-y;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
 }
+.card-press-zone img { pointer-events: none; user-select: none; -webkit-user-drag: none; }
 
-.card-press-zone img {
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-
-/* Brillo táctil suave al pasar el dedo o cursor */
 .card-press-zone::after {
   content: "";
   position: absolute;
@@ -152,29 +154,18 @@ body {
   mix-blend-mode: screen;
 }
 .card-press-zone:hover::after,
-.card-press-zone.touch-glow::after {
-  opacity: 1;
-}
+.card-press-zone.touch-glow::after { opacity: 1; }
 .card-press-zone:hover,
-.card-press-zone.touch-glow {
-  transform: translateY(-2px);
-}
-.card-press-zone.pressing {
-  transform: scale(0.96);
-}
+.card-press-zone.touch-glow { transform: translateY(-2px); }
+.card-press-zone.pressing { transform: scale(0.96); }
 
-/* Cartas faltantes en gris claro vs tuyas a color */
 .card-missing-art {
   filter: grayscale(100%) brightness(0.74) contrast(0.9);
   opacity: 0.44;
   transition: filter 0.24s ease, opacity 0.24s ease;
 }
-.card-tile:hover .card-missing-art {
-  filter: grayscale(20%) brightness(0.95);
-  opacity: 0.88;
-}
+.card-tile:hover .card-missing-art { filter: grayscale(20%) brightness(0.95); opacity: 0.88; }
 
-/* Bordes sutiles según rareza/variante */
 .glow-hit {
   border-color: rgba(201, 162, 75, 0.62) !important;
   box-shadow: 0 0 0 1px rgba(201, 162, 75, 0.22), 0 10px 24px -10px rgba(201, 162, 75, 0.34);
@@ -188,20 +179,14 @@ body {
   box-shadow: 0 0 0 1px rgba(91, 143, 185, 0.2), 0 10px 22px -10px rgba(91, 143, 185, 0.28);
 }
 
-/* Modo compacto automático cuando el usuario elige 4x4 */
 .cols-4 .card-meta-sub,
-.cols-4 .card-pills-row {
-  display: none;
-}
-.cols-4 .card-name-txt {
-  font-size: 10px;
-}
+.cols-4 .card-pills-row { display: none; }
+.cols-4 .card-name-txt { font-size: 10px; }
 
-/* Overlay de Vista Ampliada HD (Long-Press) */
 #hd-preview-overlay {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 95;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -217,10 +202,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
-#hd-preview-overlay.active {
-  opacity: 1;
-  pointer-events: auto;
-}
+#hd-preview-overlay.active { opacity: 1; pointer-events: auto; }
 .hd-preview-card {
   width: min(86vw, 390px);
   max-height: 76vh;
@@ -233,11 +215,8 @@ body {
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   background: #0d121b;
 }
-#hd-preview-overlay.active .hd-preview-card {
-  transform: scale(1);
-}
+#hd-preview-overlay.active .hd-preview-card { transform: scale(1); }
 
-/* Inspector 3D Holográfico */
 .holo-stage { perspective: 1100px; }
 .holo-3d {
   position: relative;
@@ -267,43 +246,17 @@ body {
 .holo-3d:hover::after,
 .holo-3d.touching::after { opacity: 1; }
 
-/* Carpeta 3x3 */
 .binder-page {
   background:
-    radial-gradient(circle at 14% 16%, rgba(201, 162, 75, 0.05), transparent 46%),
+    radial-gradient(circle at 14% 16%, rgba(201, 162, 75, 0.06), transparent 46%),
     radial-gradient(circle at 86% 84%, rgba(91, 143, 185, 0.05), transparent 46%),
     linear-gradient(160deg, #0b0f17 0%, #131926 100%);
   box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.82), 0 18px 42px rgba(0, 0, 0, 0.55);
 }
 
-/* Menú de ordenamiento moderno (Popover) */
-.sort-popover {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: 45;
-  width: 205px;
-  background: #141a26;
-  border: 1px solid rgba(201, 162, 75, 0.28);
-  border-radius: 16px;
-  padding: 6px;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
-  animation: popIn 0.14s ease-out;
-}
-@keyframes popIn {
-  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
+.accordion-chevron { transition: transform 0.22s ease; }
+.accordion-collapsed .accordion-chevron { transform: rotate(-90deg); }
 
-/* Acordeón de colecciones en Bóveda */
-.accordion-chevron {
-  transition: transform 0.22s ease;
-}
-.accordion-collapsed .accordion-chevron {
-  transform: rotate(-90deg);
-}
-
-/* Láser del escáner */
 @keyframes scanline {
   0%   { transform: translateY(0%); opacity: 0.25; }
   50%  { opacity: 0.92; }
@@ -311,10 +264,9 @@ body {
 }
 .scan-laser { animation: scanline 2.2s ease-in-out infinite; }
 
-/* Indicador de Nube en Vivo */
 .cloud-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   display: inline-block;
   flex-shrink: 0;

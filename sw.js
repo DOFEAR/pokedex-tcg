@@ -1,18 +1,18 @@
 /* ==========================================================================
-   SW.JS — OMNIDEX Service Worker (Network-First para actualización automática)
+   SW.JS — OMNIDEX v95 Service Worker (Network-First + Auto-Update)
    ========================================================================== */
-const CACHE_NAME = 'omnidex-shell-v94';
+const CACHE_NAME = 'omnidex-shell-v95';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=94',
-  './data.js?v=94',
-  './cloud.js?v=94',
-  './engines.js?v=94',
-  './app.js?v=94',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  './styles.css?v=95',
+  './data.js?v=95',
+  './cloud.js?v=95',
+  './engines.js?v=95',
+  './app.js?v=95',
+  './manifest.json?v=95',
+  './icon-192.png?v=95',
+  './icon-512.png?v=95'
 ];
 
 self.addEventListener('install', (event) => {
@@ -33,9 +33,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
-  // Solo cacheamos archivos propios de GitHub Pages; Firebase/Gemini/TCGdex van directo a red
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
